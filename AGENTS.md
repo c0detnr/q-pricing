@@ -6,7 +6,8 @@ WhatsApp hammadde fiyat mesajlarını OpenRouter LLM ile parse edip MySQL ERP'ye
 ## Ortam & Komutlar
 - Windows, `uv` paket yönetimi, `.venv` sanal ortam
 - Kurulum: `uv sync`
-- Çalıştırma: `uv run python -m src.main`
+- Pipeline çalıştırma: `uv run python -m src.main`
+- Web arayüzü: `uv run uvicorn src.web.app:app --reload`
 - Bağımlılık: `uv add <paket>` · dev: `uv add --dev pytest ruff`
 
 ## Test
@@ -21,22 +22,27 @@ WhatsApp hammadde fiyat mesajlarını OpenRouter LLM ile parse edip MySQL ERP'ye
 ## Yapı
 ```
 src/
-  ingestion/   # mesaj alımı
-  extraction/  # LLM extraction
+  db/          # config + MySQL connection pool
+  extraction/  # LLM extraction (OpenRouter)
   matching/    # fuzzy + LLM entity matching
-  review/      # onay arayüzü
   erp/         # ERP'ye yazma
-  db/
+  web/         # Web arayüzü (ingestion + review UI)
+  pipeline.py  # orchestration
+  main.py      # giriş noktası
 tests/fixtures/  # örnek mesaj + beklenen JSON çiftleri
 ```
 
 ## .env
 ```
 OPENROUTER_API_KEY=
-MYSQL_HOST=
+OPENROUTER_MODEL=google/gemini-2.0-flash-lite-001
+MYSQL_HOST=localhost
+MYSQL_PORT=3306
 MYSQL_USER=
 MYSQL_PASSWORD=
-MYSQL_DATABASE=
+MYSQL_DATABASE=q_pricing
+PIPELINE_POLL_INTERVAL_SECONDS=60
+AUTO_ACCEPT_THRESHOLD=0.85
 ```
 Commit etme.
 

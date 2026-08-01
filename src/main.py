@@ -1,5 +1,9 @@
 """Pipeline giriş noktası.
 
-TODO: Modüller entegre edildiğinde bu dosya ana orchestrator olacak.
-      Çalıştırma: uv run python -m src.main
+Çalıştırma: uv run python -m src.main
 """
+
+from src.pipeline import main
+
+if __name__ == "__main__":
+    main()

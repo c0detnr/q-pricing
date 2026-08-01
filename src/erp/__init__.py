@@ -1,4 +1,8 @@
 """Modül 6: ERP'ye yazma.
 
-TODO: Onaylanmış kayıtların hedef ERP tablosuna INSERT/UPDATE işlemi.
+Onaylanmış kayıtların hedef ERP tablosuna INSERT işlemi.
 """
+
+from src.erp.writer import write_to_erp
+
+__all__ = ["write_to_erp"]
