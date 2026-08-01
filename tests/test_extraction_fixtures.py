@@ -20,10 +20,13 @@ from unittest.mock import patch
 
 import pytest
 
+from src.extraction.extractor import (
+    extract_from_message,  # OpenRouter cagrisini icinde yapan fonksiyon
+)
+
 # TODO(agent): gercek modul yolunu/isimlerini kendi implementasyonuna gore
 # guncelle. Asagidaki isimler PRD SS8.3'teki tasarima dayanmaktadir.
 from src.extraction.schema import HammaddeMesaji
-from src.extraction.extractor import extract_from_message  # OpenRouter cagrisini icinde yapan fonksiyon
 
 
 def test_expected_json_matches_schema(extraction_case):
