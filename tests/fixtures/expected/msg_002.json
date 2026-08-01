@@ -1,0 +1,19 @@
+{
+  "durum": "alinmadi",
+  "tedarikci_firma_raw": "HİCRİ ERCİLİ",
+  "alici_firma_raw": "REX",
+  "urun_raw": "Fosforik Asit %85 teknik",
+  "marka": null,
+  "mensei": "Yerli",
+  "fiyat": 1.65,
+  "para_birimi": "USD",
+  "birim": "kg",
+  "kdv_haric": true,
+  "ambalaj_raw": "IBC",
+  "ambalaj_kg": 1650,
+  "teslim_yeri": "Bandırma",
+  "odeme_sekli": "Peşin",
+  "fiyat_gecerlilik_gun": 2,
+  "musteri_adi_raw": "Mustafa Konya için alındı.",
+  "belirsiz_alanlar": []
+}

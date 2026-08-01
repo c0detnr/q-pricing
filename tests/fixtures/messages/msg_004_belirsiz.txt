@@ -1,0 +1,18 @@
+Alındı:
+Alınmadı:
+Tedarikçi firma: Kimya Ltd
+Alıcı firma: mega
+Ürün: Sitrik Asit
+Marka:
+Menşei: İthal
+Fiyat: 2,10
+Usd kg:
+Euro kg:
+TL kg:
+Kdv ve nak hariç 
+Ambalaj: Torba
+Ambalaj kg: 25
+Teslim Yeri: Ankara
+Ödeme şekli: Peşin
+Fiyat Geçerliliği gün: 3
+Müşteri adı: Test Kimya

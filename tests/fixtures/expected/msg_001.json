@@ -1,0 +1,19 @@
+{
+  "durum": "alinmadi",
+  "tedarikci_firma_raw": "zaux",
+  "alici_firma_raw": "mega",
+  "urun_raw": "Farma gliserin",
+  "marka": null,
+  "mensei": "Yerli",
+  "fiyat": 1.88,
+  "para_birimi": "USD",
+  "birim": "kg",
+  "kdv_haric": true,
+  "ambalaj_raw": "IBC",
+  "ambalaj_kg": 1259,
+  "teslim_yeri": "izmir",
+  "odeme_sekli": "kk",
+  "fiyat_gecerlilik_gun": 1,
+  "musteri_adi_raw": "asos tarim",
+  "belirsiz_alanlar": []
+}

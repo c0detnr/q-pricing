@@ -1,0 +1,18 @@
+Alındı: 
+Alınmadı: x
+Tedarikçi firma:  HİCRİ ERCİLİ
+Alıcı firma: REX
+Ürün: Fosforik Asit %85 teknik
+Marka:
+Menşei: Yerli
+Fiyat: 1,65
+Usd kg: x
+Euro kg:
+TL kg:
+Kdv ve nak hariç 
+Ambalaj: IBC
+Ambalaj kg: 1650
+Teslim Yeri: Bandırma 
+Ödeme şekli: Peşin
+Fiyat Geçerliliği gün: 2
+Müşteri adı: Mustafa Konya için alındı.

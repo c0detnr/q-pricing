@@ -1,0 +1,18 @@
+Alındı: 
+Alınmadı: x
+Tedarikçi firma:zaux
+Alıcı firma: mega
+Ürün: Farma gliserin
+Marka:
+Menşei: Yerli
+Fiyat: 1,88
+Usd kg: x
+Euro kg:
+TL kg:
+Kdv ve nak hariç 
+Ambalaj: IBC
+Ambalaj kg: 1259
+Teslim Yeri: izmir
+Ödeme şekli: kk
+Fiyat Geçerliliği gün: 1
+Müşteri adı: asos tarim

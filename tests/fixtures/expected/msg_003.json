@@ -1,0 +1,19 @@
+{
+  "durum": "alinmadi",
+  "tedarikci_firma_raw": "Aker",
+  "alici_firma_raw": "LÜX",
+  "urun_raw": "Formaldehit %37",
+  "marka": null,
+  "mensei": "Yerli",
+  "fiyat": 0.625,
+  "para_birimi": "USD",
+  "birim": "kg",
+  "kdv_haric": true,
+  "ambalaj_raw": "IBX",
+  "ambalaj_kg": 1100,
+  "teslim_yeri": "İstanbul",
+  "odeme_sekli": "Peşin",
+  "fiyat_gecerlilik_gun": 2,
+  "musteri_adi_raw": "Atasoy Petrol",
+  "belirsiz_alanlar": []
+}

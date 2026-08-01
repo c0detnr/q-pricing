@@ -1,0 +1,19 @@
+{
+  "durum": "belirsiz",
+  "tedarikci_firma_raw": "Kimya Ltd",
+  "alici_firma_raw": "mega",
+  "urun_raw": "Sitrik Asit",
+  "marka": null,
+  "mensei": "İthal",
+  "fiyat": 2.10,
+  "para_birimi": null,
+  "birim": "kg",
+  "kdv_haric": true,
+  "ambalaj_raw": "Torba",
+  "ambalaj_kg": 25,
+  "teslim_yeri": "Ankara",
+  "odeme_sekli": "Peşin",
+  "fiyat_gecerlilik_gun": 3,
+  "musteri_adi_raw": "Test Kimya",
+  "belirsiz_alanlar": ["durum", "para_birimi"]
+}
