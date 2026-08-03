@@ -12,3 +12,6 @@ __pycache__/
 
 # Virtual environments
 .venv
+
+# Windows command-redirect artifacts
+nul
