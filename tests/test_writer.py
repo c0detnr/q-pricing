@@ -1,0 +1,339 @@
+"""src.erp.writer modülü için testler.
+
+Kur dönüşümü + USD standardı testleri. DB ve HTTP çağrıları mock'lanır.
+"""
+
+from unittest.mock import patch
+
+import pytest
+
+from src.erp import writer
+from src.extraction.schema import DurumTipi, HammaddeMesaji, ParaBirimi
+from src.matching.models import EntityType
+
+
+@pytest.fixture(autouse=True)
+def _reset_kur_cache():
+    """Her test öncesi modül cache'ini sıfırla."""
+    writer._kur_cache.clear()
+    yield
+    writer._kur_cache.clear()
+
+
+# ---------- _convert_to_usd ----------
+
+class TestConvertToUsd:
+    """Saf dönüşüm fonksiyonu testleri."""
+
+    def test_usd_passes_through(self):
+        """USD fiyat dönüşümsüz geçer."""
+        fiyat_usd, usd, eur = writer._convert_to_usd(1.50, "USD", 47.4, 54.5)
+        assert fiyat_usd == 1.50
+        assert usd == 47.4
+        assert eur == 54.5
+
+    def test_tl_converts_via_usd_kur(self):
+        """TL fiyat usd_kur'a bölünür."""
+        # 200 TL, usd_kur=47 → ~4.26 USD
+        fiyat_usd, _, _ = writer._convert_to_usd(200.0, "TL", 47.0, 54.0)
+        assert fiyat_usd == pytest.approx(4.2553, rel=1e-3)
+
+    def test_tl_lowercase_tr(self):
+        """'tr' lowercase kısaltması da çalışır."""
+        fiyat_usd, _, _ = writer._convert_to_usd(47.0, "tr", 47.0, 54.0)
+        assert fiyat_usd == pytest.approx(1.0)
+
+    def test_tl_enum_try(self):
+        """ParaBirimi.TRY enum değeri çalışır."""
+        fiyat_usd, _, _ = writer._convert_to_usd(100.0, "TRY", 50.0, 55.0)
+        assert fiyat_usd == pytest.approx(2.0)
+
+    def test_eur_converts_via_parity(self):
+        """EUR: eur_kur / usd_kur paritesi ile çarpılır."""
+        # 1 EUR, eur_kur=54, usd_kur=47 → 1 * 54/47 ≈ 1.1489 USD
+        fiyat_usd, _, _ = writer._convert_to_usd(1.0, "EUR", 47.0, 54.0)
+        assert fiyat_usd == pytest.approx(1.1489, rel=1e-3)
+
+    def test_eur_lowercase_euro(self):
+        """'euro' yazımı da çalışır."""
+        # 2 EUR, eur_kur=54, usd_kur=47 → 2 * 54/47 ≈ 2.2979 USD
+        fiyat_usd, _, _ = writer._convert_to_usd(2.0, "euro", 47.0, 54.0)
+        assert fiyat_usd == pytest.approx(2.2979, rel=1e-3)
+
+    def test_none_fiyat_returns_none(self):
+        """Fiyat None ise USD de None döner."""
+        fiyat_usd, usd, eur = writer._convert_to_usd(None, "USD", 47.0, 54.0)
+        assert fiyat_usd is None
+        assert usd == 47.0
+        assert eur == 54.0
+
+    def test_unknown_para_birimi_passes_through(self):
+        """Tanımsız para birimi (örn: 'gbp') olduğu gibi yazılır."""
+        fiyat_usd, _, _ = writer._convert_to_usd(5.0, "gbp", 47.0, 54.0)
+        assert fiyat_usd == 5.0
+
+    def test_none_para_birimi_passes_through(self):
+        """Para birimi None ise fiyat_usd = fiyat."""
+        fiyat_usd, _, _ = writer._convert_to_usd(3.0, None, 47.0, 54.0)
+        assert fiyat_usd == 3.0
+
+    def test_tl_with_zero_usd_kur_falls_back(self):
+        """usd_kur=0 ise dönüşüm yapılmaz, fiyat_usd = fiyat."""
+        fiyat_usd, usd, eur = writer._convert_to_usd(100.0, "TL", 0.0, 54.0)
+        assert fiyat_usd == 100.0
+        assert usd == 0.0
+
+    def test_eur_with_zero_eur_kur_falls_back(self):
+        """EUR dönüşümünde eur_kur=0 ise fallback."""
+        fiyat_usd, _, _ = writer._convert_to_usd(2.0, "EUR", 47.0, 0.0)
+        assert fiyat_usd == 2.0
+
+    def test_uppercase_normalized(self):
+        """Büyük harf normalizasyonu."""
+        fiyat_usd, _, _ = writer._convert_to_usd(100.0, "USD", 47.0, 54.0)
+        assert fiyat_usd == 100.0
+
+
+# ---------- _fetch_kur ----------
+
+class TestFetchKur:
+    """Kur cache + API çağrısı testleri."""
+
+    def test_successful_fetch_caches(self):
+        """Başarılı API çağrısı cache'e yazar, ikinci çağrıda HTTP yok."""
+        mock_response = _mock_kur_response(47.4305, 54.5822)
+
+        with patch.object(writer.httpx, "get", return_value=mock_response) as mock_get:
+            usd1, eur1 = writer._fetch_kur()
+            usd2, eur2 = writer._fetch_kur()
+
+        assert (usd1, eur1) == (47.4305, 54.5822)
+        assert (usd2, eur2) == (47.4305, 54.5822)
+        # İkinci çağrı cache'den geldi, HTTP yapılmadı
+        assert mock_get.call_count == 1
+
+    def test_http_error_returns_zero(self):
+        """HTTP hatası (4xx/5xx) → (0, 0)."""
+        import httpx
+
+        mock_response = _mock_kur_response(47.0, 54.0, status_code=500)
+        mock_response.raise_for_status.side_effect = httpx.HTTPStatusError(
+            "500", request=None, response=mock_response,
+        )
+
+        with patch.object(writer.httpx, "get", return_value=mock_response):
+            usd, eur = writer._fetch_kur()
+
+        assert usd == 0.0
+        assert eur == 0.0
+
+    def test_timeout_returns_zero(self):
+        """Timeout → (0, 0)."""
+        import httpx
+
+        with patch.object(
+            writer.httpx, "get",
+            side_effect=httpx.TimeoutException("timeout"),
+        ):
+            usd, eur = writer._fetch_kur()
+
+        assert usd == 0.0
+        assert eur == 0.0
+
+    def test_malformed_response_returns_zero(self):
+        """Beklenen key yoksa (0, 0)."""
+        mock_response = _mock_kur_raw({"wrong_key": {"0": "1.0"}})
+
+        with patch.object(writer.httpx, "get", return_value=mock_response):
+            usd, eur = writer._fetch_kur()
+
+        assert usd == 0.0
+        assert eur == 0.0
+
+    def test_ttl_expiry_re_fetches(self):
+        """TTL (1 saat) aşılınca API tekrar çağrılır."""
+        from datetime import datetime, timedelta
+
+        mock_v1 = _mock_kur_response(40.0, 50.0)
+        mock_v2 = _mock_kur_response(48.0, 55.0)
+
+        base_time = datetime(2026, 8, 3, 10, 0, 0)
+
+        with patch.object(writer.httpx, "get", side_effect=[mock_v1, mock_v2]):
+            with patch.object(writer.datetime, "datetime") as mock_dt:
+                # İlk çağrı: base_time
+                mock_dt.now.return_value = base_time
+                mock_dt.side_effect = lambda *a, **kw: datetime(*a, **kw)
+                usd1, eur1 = writer._fetch_kur()
+
+                # 59 dakika sonra: cache hala geçerli
+                mock_dt.now.return_value = base_time + timedelta(minutes=59)
+                usd2, eur2 = writer._fetch_kur()
+
+                # 61 dakika sonra: cache stale, tekrar fetch
+                mock_dt.now.return_value = base_time + timedelta(minutes=61)
+                usd3, eur3 = writer._fetch_kur()
+
+        assert (usd1, eur1) == (40.0, 50.0)
+        assert (usd2, eur2) == (40.0, 50.0)  # cache
+        assert (usd3, eur3) == (48.0, 55.0)  # yeniden çekildi
+
+
+# ---------- write_to_erp_fiyat_alma entegrasyon ----------
+
+class TestWriteToErpFiyatAlmaUsd:
+    """write_to_erp_fiyat_alma INSERT tuple değerleri USD standardına uygun mu?"""
+
+    def _make_extracted(
+        self, fiyat=1.50, para_birimi=ParaBirimi.USD,
+    ) -> HammaddeMesaji:
+        return HammaddeMesaji(
+            durum=DurumTipi.ALINDI,
+            fiyat=fiyat,
+            para_birimi=para_birimi,
+            birim="kg",
+        )
+
+    def _match(self, entity_id=1, name="Test", entity_type=EntityType.TEDARIKCI):
+        from src.matching.models import MatchAction, MatchResult
+
+        return MatchResult(
+            entity_type=entity_type,
+            extracted_text="x",
+            extracted_text_normalized="x",
+            action=MatchAction.AUTO_ACCEPT,
+            confidence=1.0,
+            matched_entity_id=entity_id,
+            matched_entity_name=name,
+        )
+
+    def _capture_insert_tuple(self):
+        """execute_insert çağrısının tuple argümanını yakala."""
+        captured = {}
+
+        def fake_execute(sql, params):
+            captured["sql"] = sql
+            captured["params"] = params
+            return 12345
+
+        return captured, fake_execute
+
+    def test_usd_message_writes_usd(self):
+        """USD mesaj → fiyat_usd = fiyat, para_birimi='usd'."""
+        extracted = self._make_extracted(fiyat=1.50, para_birimi=ParaBirimi.USD)
+        match_results = {
+            "tedarikci": self._match(1, "Ted A", EntityType.TEDARIKCI),
+            "hammadde": self._match(2, "Ham A", EntityType.HAMMADDE),
+        }
+        captured, fake = self._capture_insert_tuple()
+
+        with patch.object(writer, "_fetch_kur", return_value=(47.0, 54.0)), \
+             patch.object(writer, "_get_next_fid", return_value=99999), \
+             patch.object(writer, "_get_erp_firma_id", return_value="1"), \
+             patch.object(writer, "execute_insert", side_effect=fake):
+            writer.write_to_erp_fiyat_alma(extracted, match_results, 1)
+
+        params = captured["params"]
+        # params indexleri: 8=orj_fiyat, 9=fiyat, 10=para_birimi, son-2=eur_kur, son-1=usd_kur
+        assert params[8] == 1.50  # orj_fiyat
+        assert params[9] == 1.50  # fiyat_usd
+        assert params[10] == "usd"
+        assert params[-2] == 54.0  # eur_kur
+        assert params[-1] == 47.0  # usd_kur
+
+    def test_tl_message_converts_to_usd(self):
+        """TL mesaj → fiyat_usd küçük değer."""
+        extracted = self._make_extracted(fiyat=200.0, para_birimi=ParaBirimi.TRY)
+        match_results = {
+            "tedarikci": self._match(1, entity_type=EntityType.TEDARIKCI),
+            "hammadde": self._match(2, entity_type=EntityType.HAMMADDE),
+        }
+        captured, fake = self._capture_insert_tuple()
+
+        with patch.object(writer, "_fetch_kur", return_value=(47.0, 54.0)), \
+             patch.object(writer, "_get_next_fid", return_value=99999), \
+             patch.object(writer, "_get_erp_firma_id", return_value="1"), \
+             patch.object(writer, "execute_insert", side_effect=fake):
+            writer.write_to_erp_fiyat_alma(extracted, match_results, 1)
+
+        params = captured["params"]
+        assert params[8] == 200.0  # orj_fiyat (ham TL)
+        assert params[9] == pytest.approx(4.2553, rel=1e-3)  # USD
+        assert params[10] == "usd"
+        assert params[-2] == 54.0
+        assert params[-1] == 47.0
+
+    def test_eur_message_converts_to_usd(self):
+        """EUR mesaj → USD'ye çevrilir."""
+        extracted = self._make_extracted(fiyat=1.0, para_birimi=ParaBirimi.EUR)
+        match_results = {
+            "tedarikci": self._match(1, entity_type=EntityType.TEDARIKCI),
+            "hammadde": self._match(2, entity_type=EntityType.HAMMADDE),
+        }
+        captured, fake = self._capture_insert_tuple()
+
+        with patch.object(writer, "_fetch_kur", return_value=(47.0, 54.0)), \
+             patch.object(writer, "_get_next_fid", return_value=99999), \
+             patch.object(writer, "_get_erp_firma_id", return_value="1"), \
+             patch.object(writer, "execute_insert", side_effect=fake):
+            writer.write_to_erp_fiyat_alma(extracted, match_results, 1)
+
+        params = captured["params"]
+        assert params[8] == 1.0  # orj_fiyat (ham EUR)
+        assert params[9] == pytest.approx(1.1489, rel=1e-3)  # USD (1 EUR * 54/47)
+        assert params[10] == "usd"
+
+    def test_kur_zero_falls_back(self):
+        """Kur=0 senaryosu: fiyat_usd = fiyat (ham)."""
+        extracted = self._make_extracted(fiyat=200.0, para_birimi=ParaBirimi.TRY)
+        match_results = {
+            "tedarikci": self._match(1, entity_type=EntityType.TEDARIKCI),
+            "hammadde": self._match(2, entity_type=EntityType.HAMMADDE),
+        }
+        captured, fake = self._capture_insert_tuple()
+
+        with patch.object(writer, "_fetch_kur", return_value=(0.0, 0.0)), \
+             patch.object(writer, "_get_next_fid", return_value=99999), \
+             patch.object(writer, "_get_erp_firma_id", return_value="1"), \
+             patch.object(writer, "execute_insert", side_effect=fake):
+            writer.write_to_erp_fiyat_alma(extracted, match_results, 1)
+
+        params = captured["params"]
+        assert params[9] == 200.0  # ham TL olduğu gibi yazıldı
+        assert params[-1] == 0.0  # usd_kur
+
+    def test_none_fiyat_no_kur_fetch(self):
+        """fiyat=None ise kur çekilmez."""
+        extracted = self._make_extracted(fiyat=None, para_birimi=None)
+        match_results = {
+            "tedarikci": self._match(1, entity_type=EntityType.TEDARIKCI),
+            "hammadde": self._match(2, entity_type=EntityType.HAMMADDE),
+        }
+        _, fake = self._capture_insert_tuple()
+
+        with patch.object(writer, "_fetch_kur") as mock_kur, \
+             patch.object(writer, "_get_next_fid", return_value=99999), \
+             patch.object(writer, "_get_erp_firma_id", return_value="1"), \
+             patch.object(writer, "execute_insert", side_effect=fake):
+            writer.write_to_erp_fiyat_alma(extracted, match_results, 1)
+
+        mock_kur.assert_not_called()
+
+
+# ---------- Yardımcılar ----------
+
+def _mock_kur_response(usd: float, eur: float, status_code: int = 200):
+    """httpx.Response benzeri mock — status_code + json()."""
+    mock = _mock_kur_raw({"usd": {"0": str(usd)}, "eur": {"0": str(eur)}})
+    return mock
+
+
+def _mock_kur_raw(data: dict):
+    """httpx.Response mock factory."""
+    from unittest.mock import MagicMock
+
+    response = MagicMock()
+    response.status_code = 200
+    response.json.return_value = data
+    response.raise_for_status = MagicMock()
+    return response
