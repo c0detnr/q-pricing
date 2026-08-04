@@ -1,0 +1,18 @@
+{
+  "entity_type": "tedarikci",
+  "extracted_text": "XYZ Kimya Sanayi",
+  "scenario": "yeni_kayit",
+  "description": "DB'de hiç olmayan firma — 'yeni kayıt' kararı çıkmalı",
+  "mock_aliases": {},
+  "mock_entities": [
+    {"id": 1, "ad": "ZA-UX Kimya"},
+    {"id": 2, "ad": "Hicri Ercili"},
+    {"id": 3, "ad": "Aker Kimya"},
+    {"id": 4, "ad": "Mega Kimya"},
+    {"id": 5, "ad": "Lüx Kimya"}
+  ],
+  "mock_llm_choice": null,
+  "expected_action": "new_entity",
+  "expected_entity_id": null,
+  "expected_confidence_max": 0.6
+}

@@ -1,0 +1,18 @@
+Alındı:
+Alınmadı: x
+Tedarikçi firma:  dostel  alüminyum  sülfat
+Alıcı firma: mega
+Ürün: Alüminyum Sülfat Toz
+Marka:
+Menşei: yerli
+Fiyat: 0,88
+Usd kg:x
+Euro kg:
+TL kg:
+Kdv ve nak hariç
+Ambalaj: IBC
+Ambalaj kg: 1000
+Teslim Yeri: Bandırma
+Ödeme şekli: peşin
+Fiyat Geçerliliği gün: 7
+Müşteri adı: Mega

@@ -1,0 +1,16 @@
+{
+  "entity_type": "tedarikci",
+  "extracted_text": "Za Ux",
+  "scenario": "bosluk_tire_farki",
+  "description": "'ZA-UX Kimya' — boşluk farkıyla yazılmış, alias yok, fuzzy+LLM eşleştirmeli",
+  "mock_aliases": {},
+  "mock_entities": [
+    {"id": 1, "ad": "ZA-UX Kimya"},
+    {"id": 2, "ad": "Hicri Ercili"},
+    {"id": 3, "ad": "Aker Kimya"}
+  ],
+  "mock_llm_choice": 0,
+  "expected_action": "auto_accept",
+  "expected_entity_id": 1,
+  "expected_confidence_min": 0.9
+}

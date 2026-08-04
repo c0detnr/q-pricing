@@ -1,0 +1,18 @@
+{
+  "entity_type": "ambalaj",
+  "extracted_text": "IBC",
+  "scenario": "kisaltma_ambalaj_eslesme",
+  "description": "'IBC' kısaltma, ERP'de 'IBC SIFIR 1000 LT' (ambalaj_id=322) — fuzzy eşleşmeli",
+  "mock_aliases": {"ibc": 322},
+  "mock_entities": [
+    {"id": 322, "ad": "IBC SIFIR 1000 LT  SIFIR ahşap palet"},
+    {"id": 323, "ad": "IBC 2. EL 1000 LT "},
+    {"id": 358, "ad": "IBC SIFIR 1000 LT  SIFIR metal"},
+    {"id": 359, "ad": "IBC SIFIR 1000 LT  SIFIR plastik"},
+    {"id": 312, "ad": "Varil VİDALI ÇEMBERLİ PLASTİK 220 LT "}
+  ],
+  "mock_llm_choice": null,
+  "expected_action": "auto_accept",
+  "expected_entity_id": 322,
+  "expected_confidence_min": 0.9
+}

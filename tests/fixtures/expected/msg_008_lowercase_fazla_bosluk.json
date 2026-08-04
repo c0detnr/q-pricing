@@ -1,0 +1,19 @@
+{
+  "durum": "alinmadi",
+  "tedarikci_firma_raw": "  dostel  alüminyum  sülfat",
+  "alici_firma_raw": "mega",
+  "urun_raw": "Alüminyum Sülfat Toz",
+  "marka": null,
+  "mensei": "yerli",
+  "fiyat": 0.88,
+  "para_birimi": "USD",
+  "birim": "kg",
+  "kdv_haric": true,
+  "ambalaj_raw": "IBC",
+  "ambalaj_kg": 1000,
+  "teslim_yeri": "Bandırma",
+  "odeme_sekli": "peşin",
+  "fiyat_gecerlilik_gun": 7,
+  "musteri_adi_raw": "Mega",
+  "belirsiz_alanlar": []
+}

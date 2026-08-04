@@ -1,0 +1,328 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Onay Kuyruğu — Q-Pricing</title>
+    <style>
+        :root {
+            --bg: #f5f5f5; --surface: #ffffff; --border: #ddd;
+            --text: #1a1a1a; --text-muted: #666;
+            --accent: #2563eb; --accent-hover: #1d4ed8;
+            --success: #16a34a; --danger: #dc2626; --warning: #d97706;
+            --radius: 8px;
+        }
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+            background: var(--bg); color: var(--text); line-height: 1.6;
+            padding: 2rem;
+        }
+        .container { max-width: 960px; margin: 0 auto; }
+        h1 { font-size: 1.5rem; font-weight: 600; margin-bottom: 0.25rem; }
+        .subtitle { color: var(--text-muted); font-size: 0.875rem; margin-bottom: 2rem; }
+        nav { margin-bottom: 1.5rem; }
+        nav a { color: var(--accent); text-decoration: none; font-size: 0.9rem; }
+        nav a:hover { text-decoration: underline; }
+
+        .card {
+            background: var(--surface); border: 1px solid var(--border);
+            border-radius: var(--radius); padding: 1.5rem; margin-bottom: 1rem;
+        }
+        .card-header {
+            display: flex; justify-content: space-between; align-items: center;
+            margin-bottom: 0.75rem;
+        }
+        .card-header h2 { font-size: 1rem; font-weight: 600; }
+        .card-header .badge {
+            font-size: 0.75rem; padding: 0.15rem 0.5rem;
+            border-radius: 4px; font-weight: 500;
+        }
+        .badge-tedarikci { background: #dbeafe; color: #1e40af; }
+        .badge-hammadde { background: #d1fae5; color: #065f46; }
+        .badge-ambalaj { background: #fef3c7; color: #92400e; }
+
+        pre {
+            background: #f8f9fa; border: 1px solid var(--border);
+            border-radius: var(--radius); padding: 0.75rem;
+            font-family: "SF Mono", "Cascadia Code", "Consolas", monospace;
+            font-size: 0.8rem; overflow-x: auto; white-space: pre-wrap;
+            margin-bottom: 0.75rem;
+        }
+
+        .actions { display: flex; gap: 0.5rem; flex-wrap: wrap; align-items: center; }
+        .actions form { display: inline; }
+        button, .btn {
+            border: none; padding: 0.4rem 1rem; border-radius: var(--radius);
+            font-size: 0.85rem; font-weight: 500; cursor: pointer;
+        }
+        .btn-approve { background: var(--success); color: #fff; }
+        .btn-approve:hover { opacity: 0.9; }
+        .btn-reject { background: var(--danger); color: #fff; }
+        .btn-reject:hover { opacity: 0.9; }
+        .btn-secondary {
+            background: var(--surface); color: var(--text);
+            border: 1px solid var(--border);
+        }
+        .btn-secondary:hover { background: #f5f5f5; }
+
+        .empty { color: var(--text-muted); text-align: center; padding: 3rem; }
+        .empty h2 { font-size: 1.2rem; margin-bottom: 0.5rem; }
+
+        /* Entity seçici */
+        .entity-selector { margin: 0.75rem 0; }
+        .entity-selector label { font-size: 0.85rem; font-weight: 500; display: block; margin-bottom: 0.3rem; }
+
+        .candidate-list {
+            display: flex; flex-wrap: wrap; gap: 0.4rem;
+            margin-bottom: 0.5rem;
+        }
+        .candidate-chip {
+            display: inline-flex; align-items: center; gap: 0.3rem;
+            padding: 0.3rem 0.6rem; border: 2px solid var(--border);
+            border-radius: var(--radius); font-size: 0.8rem;
+            cursor: pointer; background: var(--surface); transition: all 0.15s;
+        }
+        .candidate-chip:hover { border-color: var(--accent); background: #eff6ff; }
+        .candidate-chip.selected {
+            border-color: var(--success); background: #f0fdf4;
+            box-shadow: 0 0 0 1px var(--success);
+        }
+        .candidate-chip .score {
+            font-size: 0.7rem; color: var(--text-muted);
+            background: #f0f0f0; padding: 0.05rem 0.35rem;
+            border-radius: 3px;
+        }
+        .candidate-chip .entity-id {
+            font-size: 0.65rem; color: var(--text-muted);
+        }
+
+        /* AJAX arama */
+        .ajax-search { display: flex; gap: 0.4rem; align-items: center; flex-wrap: wrap; }
+        .ajax-search input {
+            flex: 1; min-width: 180px;
+            padding: 0.4rem 0.6rem; border: 1px solid var(--border);
+            border-radius: var(--radius); font-size: 0.85rem;
+        }
+        .ajax-search input:focus { outline: none; border-color: var(--accent); }
+        .ajax-results {
+            position: absolute; background: var(--surface); border: 1px solid var(--border);
+            border-radius: var(--radius); box-shadow: 0 4px 12px rgba(0,0,0,0.1);
+            max-height: 200px; overflow-y: auto; z-index: 100; width: 100%;
+            display: none;
+        }
+        .ajax-results .result-item {
+            padding: 0.4rem 0.6rem; cursor: pointer; font-size: 0.85rem;
+            border-bottom: 1px solid #f0f0f0;
+        }
+        .ajax-results .result-item:hover { background: #eff6ff; }
+        .ajax-results .result-item .result-id {
+            font-size: 0.7rem; color: var(--text-muted); margin-left: 0.4rem;
+        }
+        .ajax-search-wrapper { position: relative; flex: 1; min-width: 180px; }
+        .search-status { font-size: 0.75rem; color: var(--text-muted); }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <nav><a href="/">Ana Sayfa</a> | <a href="/review">Onay Kuyruğu</a> | <a href="/settings">Ayarlar</a></nav>
+        <h1>📋 Onay Kuyruğu</h1>
+        <p class="subtitle">Düşük güvenli eşleşmeler — insan onayı bekliyor</p>
+
+        {% if queue %}
+        {% for item in queue %}
+        <div class="card">
+            <div class="card-header">
+                <h2>#{{ item.id }} — <span class="badge badge-{{ item.field_type }}">{{ item.field_type }}</span></h2>
+                <span>Mesaj #{{ item.staging_message_id }}</span>
+            </div>
+
+            <table style="width:100%;font-size:0.85rem;margin-bottom:0.75rem;">
+                <tr>
+                    <th style="width:140px;text-align:left;color:var(--text-muted);">Çıkarılan Metin</th>
+                    <td>{{ item.extracted_text }}</td>
+                </tr>
+                {% if item.candidate_matches_json %}
+                <tr>
+                    <th style="text-align:left;color:var(--text-muted);">Adaylar</th>
+                    <td>
+                        {% set candidates = item.candidate_matches_json | fromjson %}
+                        {% for c in candidates %}
+                        <div style="margin:0.2rem 0;">
+                            <code>{{ c.entity_name }}</code>
+                            (skor: %{{ "%.0f" | format(c.fuzzy_score) }})
+                        </div>
+                        {% endfor %}
+                    </td>
+                </tr>
+                {% endif %}
+            </table>
+
+            <div class="entity-selector" data-field-type="{{ item.field_type }}">
+                <label>Entity Seç:</label>
+
+                <!-- Aday listesi (varsa) -->
+                {% if item.candidate_matches_json %}
+                {% set candidates = item.candidate_matches_json | fromjson %}
+                <div class="candidate-list">
+                    {% for c in candidates %}
+                    <div class="candidate-chip" data-entity-id="{{ c.entity_id }}" data-entity-name="{{ c.entity_name }}">
+                        {{ c.entity_name }}
+                        <span class="score">%{{ "%.0f" | format(c.fuzzy_score) }}</span>
+                        <span class="entity-id">#{{ c.entity_id }}</span>
+                    </div>
+                    {% endfor %}
+                </div>
+                {% endif %}
+
+                <!-- AJAX arama -->
+                <div class="ajax-search">
+                    <div class="ajax-search-wrapper">
+                        <input type="text" class="ajax-search-input"
+                               placeholder="Ara (en az 2 karakter)..."
+                               data-field-type="{{ item.field_type }}"
+                               data-queue-id="{{ item.id }}">
+                        <div class="ajax-results"></div>
+                    </div>
+                    <span class="search-status"></span>
+                </div>
+            </div>
+
+            <div class="actions">
+                <form action="/review/{{ item.id }}/resolve" method="POST" class="resolve-form">
+                    <input type="hidden" name="action" value="approve">
+                    <input type="hidden" name="resolved_entity_id" class="resolved-entity-id" required>
+                    <button type="submit" class="btn-approve" disabled>✅ Onayla</button>
+                </form>
+                <form action="/review/{{ item.id }}/resolve" method="POST">
+                    <input type="hidden" name="action" value="reject">
+                    <button type="submit" class="btn-reject">❌ Reddet</button>
+                </form>
+            </div>
+        </div>
+        {% endfor %}
+        {% else %}
+        <div class="empty">
+            <h2>✅ Onay bekleyen kayıt yok</h2>
+            <p>Tüm eşleşmeler otomatik kabul edilmiş veya henüz mesaj işlenmemiş.</p>
+        </div>
+        {% endif %}
+    </div>
+
+    <script>
+    document.addEventListener("DOMContentLoaded", function () {
+        // --- Chip seçimi ---
+        document.querySelectorAll(".candidate-chip").forEach(function (chip) {
+            chip.addEventListener("click", function () {
+                var parent = this.closest(".entity-selector");
+                parent.querySelectorAll(".candidate-chip").forEach(function (c) {
+                    c.classList.remove("selected");
+                });
+                this.classList.add("selected");
+                var id = this.getAttribute("data-entity-id");
+                var name = this.getAttribute("data-entity-name");
+                var form = parent.closest(".card").querySelector(".resolve-form");
+                form.querySelector(".resolved-entity-id").value = id;
+                form.querySelector(".btn-approve").disabled = false;
+                // AJAX input'u temizle
+                var searchInput = parent.querySelector(".ajax-search-input");
+                searchInput.value = "";
+                parent.querySelector(".ajax-results").style.display = "none";
+                parent.querySelector(".search-status").textContent = "Seçili: " + name + " (#" + id + ")";
+            });
+        });
+
+        // --- AJAX arama ---
+        var searchTimers = {};
+
+        document.querySelectorAll(".ajax-search-input").forEach(function (input) {
+            input.addEventListener("input", function () {
+                var q = this.value.trim();
+                var fieldType = this.getAttribute("data-field-type");
+                var queueId = this.getAttribute("data-queue-id");
+                var resultsDiv = this.parentElement.querySelector(".ajax-results");
+                var statusSpan = this.parentElement.parentElement.querySelector(".search-status");
+                var parent = this.closest(".entity-selector");
+                var form = parent.closest(".card").querySelector(".resolve-form");
+
+                // Önceki timer'ı temizle
+                if (searchTimers[queueId]) {
+                    clearTimeout(searchTimers[queueId]);
+                }
+
+                if (q.length < 2) {
+                    resultsDiv.style.display = "none";
+                    resultsDiv.innerHTML = "";
+                    statusSpan.textContent = "";
+                    return;
+                }
+
+                // Chip seçimini kaldır
+                parent.querySelectorAll(".candidate-chip").forEach(function (c) {
+                    c.classList.remove("selected");
+                });
+                form.querySelector(".resolved-entity-id").value = "";
+                form.querySelector(".btn-approve").disabled = true;
+
+                statusSpan.textContent = "Aranıyor...";
+
+                searchTimers[queueId] = setTimeout(function () {
+                    fetch("/api/entities/search?field_type=" + encodeURIComponent(fieldType) + "&q=" + encodeURIComponent(q))
+                        .then(function (r) { return r.json(); })
+                        .then(function (data) {
+                            resultsDiv.innerHTML = "";
+                            if (data.error) {
+                                statusSpan.textContent = "Hata: " + data.error;
+                                return;
+                            }
+                            if (data.length === 0) {
+                                resultsDiv.style.display = "none";
+                                statusSpan.textContent = "Sonuç bulunamadı";
+                                return;
+                            }
+                            data.forEach(function (item) {
+                                var div = document.createElement("div");
+                                div.className = "result-item";
+                                div.textContent = item.name + " ";
+                                var span = document.createElement("span");
+                                span.className = "result-id";
+                                span.textContent = "#" + item.id;
+                                div.appendChild(span);
+                                div.addEventListener("click", function () {
+                                    form.querySelector(".resolved-entity-id").value = item.id;
+                                    form.querySelector(".btn-approve").disabled = false;
+                                    resultsDiv.style.display = "none";
+                                    statusSpan.textContent = "Seçili: " + item.name + " (#" + item.id + ")";
+                                    // Chip seçimlerini temizle
+                                    parent.querySelectorAll(".candidate-chip").forEach(function (c) {
+                                        c.classList.remove("selected");
+                                    });
+                                });
+                                resultsDiv.appendChild(div);
+                            });
+                            resultsDiv.style.display = "block";
+                            statusSpan.textContent = data.length + " sonuç bulundu";
+                        })
+                        .catch(function (err) {
+                            statusSpan.textContent = "Arama hatası";
+                            console.error("AJAX search error:", err);
+                        });
+                }, 300);
+            });
+
+            // Dışarı tıklandığında sonuçları gizle
+            input.addEventListener("blur", function () {
+                var resultsDiv = this.parentElement.querySelector(".ajax-results");
+                setTimeout(function () { resultsDiv.style.display = "none"; }, 200);
+            });
+            input.addEventListener("focus", function () {
+                var resultsDiv = this.parentElement.querySelector(".ajax-results");
+                if (resultsDiv.children.length > 0) {
+                    resultsDiv.style.display = "block";
+                }
+            });
+        });
+    });
+    </script>
+</body>
+</html>

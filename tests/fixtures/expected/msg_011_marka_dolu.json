@@ -1,0 +1,19 @@
+{
+  "durum": "alinmadi",
+  "tedarikci_firma_raw": "AKKİM",
+  "alici_firma_raw": "LÜX",
+  "urun_raw": "Sodyum Hidroksit Payet",
+  "marka": "BASF",
+  "mensei": "İthal",
+  "fiyat": 0.72,
+  "para_birimi": "USD",
+  "birim": "kg",
+  "kdv_haric": true,
+  "ambalaj_raw": "Çuval",
+  "ambalaj_kg": 25,
+  "teslim_yeri": "Gemlik",
+  "odeme_sekli": "60 gün",
+  "fiyat_gecerlilik_gun": 10,
+  "musteri_adi_raw": "Lüx Kimya A.Ş.",
+  "belirsiz_alanlar": []
+}

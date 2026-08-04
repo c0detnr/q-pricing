@@ -1,0 +1,19 @@
+{
+  "durum": "alindi",
+  "tedarikci_firma_raw": "AK-KİM",
+  "alici_firma_raw": "LÜX",
+  "urun_raw": "Asit Borik",
+  "marka": null,
+  "mensei": "İthal",
+  "fiyat": 3.45,
+  "para_birimi": "USD",
+  "birim": "lt",
+  "kdv_haric": true,
+  "ambalaj_raw": "Big Bag",
+  "ambalaj_kg": 1000,
+  "teslim_yeri": "İstanbul",
+  "odeme_sekli": "Peşin",
+  "fiyat_gecerlilik_gun": 5,
+  "musteri_adi_raw": "Lüx Kimya",
+  "belirsiz_alanlar": []
+}

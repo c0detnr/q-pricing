@@ -1,0 +1,18 @@
+{
+  "entity_type": "hammadde",
+  "extracted_text": "Sodyum Hidroksit Payet",
+  "scenario": "kisaltma_synonym_eslesme",
+  "description": "Mesajda 'Sodyum Hidroksit' — ERP'de 'KOSTİK SODYUM HİDROKSİT - PAYET' (urun_id=192). LLM'in synonym tanıması gerek",
+  "mock_aliases": {},
+  "mock_entities": [
+    {"id": 192, "ad": "KOSTİK SODYUM HİDROKSİT - PAYET-YERLİ"},
+    {"id": 642, "ad": "KOSTİK SODYUM HİDROKSİT - PAYET-İRAN NONAME"},
+    {"id": 643, "ad": "KOSTİK SODYUM HİDROKSİT - PAYET - CCPC"},
+    {"id": 193, "ad": "KOSTİK SODYUM HİDROKSİT  %48 LIK AMBALAJLI"},
+    {"id": 194, "ad": "KOSTİK SODYUM HİDROKSİT - katar menşei  BONCUK"}
+  ],
+  "mock_llm_choice": 0,
+  "expected_action": "auto_accept",
+  "expected_entity_id": 192,
+  "expected_confidence_min": 0.7
+}

@@ -1,0 +1,17 @@
+Alındı:
+Alınmadı:
+Tedarikçi firma: ?
+Alıcı firma: mega
+Ürün: Bilinmiyor
+Marka:
+Menşei:
+Fiyat: 3,40
+Usd kg:
+Euro kg:
+TL kg:
+Ambalaj: Varil
+Ambalaj kg: 200
+Teslim Yeri:
+Ödeme şekli: ?
+Fiyat Geçerliliği gün:
+Müşteri adı: ?

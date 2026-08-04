@@ -1,0 +1,18 @@
+Alındı: x
+Alınmadı:
+Tedarikçi firma: KORUMA KİMYA
+Alıcı firma: mega
+Ürün: Hidrojen Peroksit %50
+Marka:
+Menşei: Yerli
+Fiyat: 1,42
+Usd kg: x
+Euro kg:
+TL kg:
+Kdv dahil
+Ambalaj: IBC
+Ambalaj kg: 1320
+Teslim Yeri: Kocaeli
+Ödeme şekli: 30 gün vade
+Fiyat Geçerliliği gün: 5
+Müşteri adı: Mega Kimya - Kocaeli şubesi

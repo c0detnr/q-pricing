@@ -1,0 +1,17 @@
+{
+  "entity_type": "hammadde",
+  "extracted_text": "XYZ Yeni Madde 12345",
+  "scenario": "yeni_kayit_hammadde",
+  "description": "Veritabanında hiç olmayan hammadde adı — new_entity kararı çıkmalı",
+  "mock_aliases": {},
+  "mock_entities": [
+    {"id": 22, "ad": "ASETON  %99 Propan-2-one"},
+    {"id": 57, "ad": "BORİK ASİT Boric acid"},
+    {"id": 120, "ad": "FORMALDEHİT %37  Methanal"},
+    {"id": 146, "ad": "HİDROJEN PEROKSİT H2O2 %50 AMBALAJLI"}
+  ],
+  "mock_llm_choice": null,
+  "expected_action": "new_entity",
+  "expected_entity_id": null,
+  "expected_confidence_max": 0.6
+}

@@ -1,0 +1,19 @@
+{
+  "durum": "alinmadi",
+  "tedarikci_firma_raw": "aker kimya",
+  "alici_firma_raw": "REX",
+  "urun_raw": "Formaldehit %37",
+  "marka": null,
+  "mensei": "Yerli",
+  "fiyat": 21.50,
+  "para_birimi": "TRY",
+  "birim": "kg",
+  "kdv_haric": true,
+  "ambalaj_raw": "IBX",
+  "ambalaj_kg": 1100,
+  "teslim_yeri": "Gebze",
+  "odeme_sekli": "kk",
+  "fiyat_gecerlilik_gun": 1,
+  "musteri_adi_raw": "Rex Kimya",
+  "belirsiz_alanlar": []
+}

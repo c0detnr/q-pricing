@@ -1,0 +1,19 @@
+{
+  "durum": "belirsiz",
+  "tedarikci_firma_raw": "?",
+  "alici_firma_raw": "mega",
+  "urun_raw": "Bilinmiyor",
+  "marka": null,
+  "mensei": null,
+  "fiyat": 3.40,
+  "para_birimi": null,
+  "birim": "kg",
+  "kdv_haric": true,
+  "ambalaj_raw": "Varil",
+  "ambalaj_kg": 200,
+  "teslim_yeri": null,
+  "odeme_sekli": "?",
+  "fiyat_gecerlilik_gun": null,
+  "musteri_adi_raw": "?",
+  "belirsiz_alanlar": ["durum", "tedarikci_firma_raw", "mensei", "para_birimi", "teslim_yeri", "odeme_sekli", "fiyat_gecerlilik_gun", "musteri_adi_raw", "kdv_haric"]
+}

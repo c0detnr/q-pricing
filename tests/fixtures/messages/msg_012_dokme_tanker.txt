@@ -1,0 +1,18 @@
+Alındı:
+Alınmadı: x
+Tedarikçi firma: AKKİM ÜRETİCİ
+Alıcı firma: mega
+Ürün: Kostik Sodyum Hidroksit %48 TANKER
+Marka:
+Menşei: Yerli
+Fiyat: 0,95
+Usd kg: x
+Euro kg:
+TL kg:
+Kdv ve nak hariç
+Ambalaj: TANKER
+Ambalaj kg:
+Teslim Yeri: Yalova
+Ödeme şekli: 45 gün vade
+Fiyat Geçerliliği gün: 15
+Müşteri adı: Mega Kimya

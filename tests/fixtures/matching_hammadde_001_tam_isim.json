@@ -1,0 +1,18 @@
+{
+  "entity_type": "hammadde",
+  "extracted_text": "Sitrik Asit monohidrat",
+  "scenario": "uzun_tam_isim_eslesme",
+  "description": "Tam isim ERP'de var (urun_id=347) — alias/fuzzy ile eşleşmeli",
+  "mock_aliases": {},
+  "mock_entities": [
+    {"id": 347, "ad": "SİTRİK ASİT monohidrat yerli  limon, tuzu,Sitrat Sitrik Asit Tuzu"},
+    {"id": 699, "ad": "SİTRİK ASİT monohidrat RZBC İTHAL  limon, tuzu"},
+    {"id": 678, "ad": "SİTRİK ASİT anhidrat YERLİ  limon tuzu"},
+    {"id": 22, "ad": "ASETON  %99 Propan-2-one"},
+    {"id": 57, "ad": "BORİK ASİT Boric acid"}
+  ],
+  "mock_llm_choice": 0,
+  "expected_action": "auto_accept",
+  "expected_entity_id": 347,
+  "expected_confidence_min": 0.85
+}

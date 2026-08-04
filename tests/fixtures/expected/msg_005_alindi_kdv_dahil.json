@@ -1,0 +1,19 @@
+{
+  "durum": "alindi",
+  "tedarikci_firma_raw": "KORUMA KİMYA",
+  "alici_firma_raw": "mega",
+  "urun_raw": "Hidrojen Peroksit %50",
+  "marka": null,
+  "mensei": "Yerli",
+  "fiyat": 1.42,
+  "para_birimi": "USD",
+  "birim": "kg",
+  "kdv_haric": false,
+  "ambalaj_raw": "IBC",
+  "ambalaj_kg": 1320,
+  "teslim_yeri": "Kocaeli",
+  "odeme_sekli": "30 gün vade",
+  "fiyat_gecerlilik_gun": 5,
+  "musteri_adi_raw": "Mega Kimya - Kocaeli şubesi",
+  "belirsiz_alanlar": []
+}

@@ -1,0 +1,19 @@
+{
+  "entity_type": "hammadde",
+  "extracted_text": "H2O2 %50",
+  "scenario": "kimyasal_formul_kisaltma",
+  "description": "H2O2 kimyasal formül, ERP'de 'HİDROJEN PEROKSİT %50' (urun_id=146) olarak var — fuzzy+LLM eşleşmeli",
+  "mock_aliases": {},
+  "mock_entities": [
+    {"id": 146, "ad": "HİDROJEN PEROKSİT H2O2 %50 AMBALAJLI"},
+    {"id": 1303, "ad": "HİDROJEN PEROKSİT %60 "},
+    {"id": 1690, "ad": "HİDROJEN PEROKSİT %35 YERLİ GIDA TİPİ"},
+    {"id": 1691, "ad": "HİDROJEN PEROKSİT %35 gıda ALMAN evonik"},
+    {"id": 22, "ad": "ASETON  %99 Propan-2-one"},
+    {"id": 127, "ad": "GLİSERİN  KABB TANKER - GLİSEROL"}
+  ],
+  "mock_llm_choice": 0,
+  "expected_action": "auto_accept",
+  "expected_entity_id": 146,
+  "expected_confidence_min": 0.7
+}

@@ -1,0 +1,18 @@
+Alındı: x
+Alınmadı:
+Tedarikçi firma: HİCRİ ERCİLİ
+Alıcı firma: mega
+Ürün: Gliserin farma
+Marka:
+Menşei: Yerli
+Fiyat: 2,35
+Usd kg: x
+Euro kg:
+TL kg:
+Kdv ve nak hariç
+Ambalaj: Varil Plastik
+Ambalaj kg: 220
+Teslim Yeri: Mersin
+Ödeme şekli: Peşin
+Fiyat Geçerliliği gün: 2
+Müşteri adı: Mega Kimya Mersin

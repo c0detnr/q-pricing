@@ -1,0 +1,19 @@
+{
+  "durum": "alinmadi",
+  "tedarikci_firma_raw": "GRANTA",
+  "alici_firma_raw": "LÜX",
+  "urun_raw": "Sitrik Asit monohidrat",
+  "marka": null,
+  "mensei": "İthal",
+  "fiyat": 1.15,
+  "para_birimi": "EUR",
+  "birim": "kg",
+  "kdv_haric": true,
+  "ambalaj_raw": "Çuval",
+  "ambalaj_kg": 500,
+  "teslim_yeri": "İzmir",
+  "odeme_sekli": "Peşin",
+  "fiyat_gecerlilik_gun": 3,
+  "musteri_adi_raw": "Lüx Dış Ticaret",
+  "belirsiz_alanlar": []
+}

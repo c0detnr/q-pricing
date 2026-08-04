@@ -1,0 +1,131 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Mesaj #{{ msg.id }} — Q-Pricing</title>
+    <style>
+        :root {
+            --bg: #f5f5f5; --surface: #ffffff; --border: #ddd;
+            --text: #1a1a1a; --text-muted: #666;
+            --accent: #2563eb; --radius: 8px;
+        }
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+            background: var(--bg); color: var(--text); line-height: 1.6;
+            var(--surface); background: var(--bg); color: var(--text); line-height: 1.6;
+            padding: 2rem;
+        }
+        .container { max-width: 960px; margin: 0 auto; }
+        h1 { font-size: 1.5rem; font-weight: 600; margin-bottom: 1.5rem; }
+        nav { margin-bottom: 1.5rem; }
+        nav a { color: var(--accent); text-decoration: none; font-size: 0.9rem; }
+        nav a:hover { text-decoration: underline; }
+
+        .card {
+            background: var(--surface); border: 1px solid var(--border);
+            border-radius: var(--radius); padding: 1.5rem; margin-bottom: 1.5rem;
+        }
+        .card h2 { font-size: 1.1rem; font-weight: 600; margin-bottom: 1rem; }
+
+        pre {
+            background: #f8f9fa; border: 1px solid var(--border);
+            border-radius: var(--radius); padding: 1rem;
+            font-family: "SF Mono", "Cascadia Code", "Consolas", monospace;
+            font-size: 0.8rem; overflow-x: auto; white-space: pre-wrap;
+        }
+
+        table { width: 100%; border-collapse: collapse; font-size: 0.875rem; }
+        th, td { text-align: left; padding: 0.5rem 0.75rem; border-bottom: 1px solid var(--border); }
+        th { font-weight: 600; color: var(--text-muted); font-size: 0.8rem; width: 200px; }
+        .status { display: inline-block; padding: 0.15rem 0.5rem; border-radius: 4px; font-size: 0.75rem; font-weight: 500; }
+        .status-pending { background: #fef3c7; color: #92400e; }
+        .status-extracted { background: #dbeafe; color: #1e40af; }
+        .status-matched { background: #d1fae5; color: #065f46; }
+        .status-inserted { background: #16a34a; color: #fff; }
+        .status-review { background: #fde68a; color: #78350f; }
+        .status-failed { background: #fecaca; color: #991b1b; }
+        .status-auto_accept { background: #d1fae5; color: #065f46; }
+        .status-new_entity { background: #fef3c7; color: #92400e; }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <nav><a href="/">Ana Sayfa</a> | <a href="/review">Onay Kuyruğu</a> | <a href="/settings">Ayarlar</a></nav>
+        <h1>Mesaj #{{ msg.id }}</h1>
+
+        <div class="card">
+            <h2>Durum: <span class="status status-{{ msg.status }}">{{ msg.status }}</span></h2>
+            <table>
+                <tr><th>ID</th><td>{{ msg.id }}</td></tr>
+                <tr><th>Kaynak ID</th><td>{{ msg.source_message_id or "-" }}</td></tr>
+                <tr><th>Durum</th><td>{{ msg.status }}</td></tr>
+                <tr><th>ERP Kayıt ID</th><td>{{ msg.erp_record_id or "-" }}</td></tr>
+                <tr><th>Oluşturma</th><td>{{ msg.created_at }}</td></tr>
+            </table>
+        </div>
+
+        <div class="card">
+            <h2>📄 Ham Mesaj</h2>
+            <pre>{{ msg.raw_text }}</pre>
+        </div>
+
+        {% if extracted %}
+        <div class="card">
+            <h2>🤖 LLM Çıktısı</h2>
+            <pre>{{ extracted | tojson(indent=2) }}</pre>
+        </div>
+        {% endif %}
+
+        {% if match_result %}
+        <div class="card">
+            <h2>🔗 Eşleştirme Sonuçları</h2>
+            <pre>{{ match_result | tojson(indent=2) }}</pre>
+        </div>
+        {% endif %}
+
+        {% if erp_details %}
+        <div class="card">
+            <h2>🏭 ERP Eşleşme Detayları</h2>
+            <table>
+                {% for key, val in erp_details.items() %}
+                <tr>
+                    <th>{{ key | upper }}</th>
+                    <td>
+                        <strong>ERP ID:</strong> {{ val.erp_id }}<br>
+                        <strong>ERP Adı:</strong> {{ val.erp_name or "-" }}<br>
+                        <strong>Aksiyon:</strong> <span class="status status-{{ val.action }}">{{ val.action }}</span>
+                    </td>
+                </tr>
+                {% endfor %}
+            </table>
+        </div>
+        {% endif %}
+
+        {% if firma_info %}
+        <div class="card">
+            <h2>🏢 Alıcı Firma (ERP.firma_isimleri)</h2>
+            <table>
+                <tr>
+                    <th style="width:200px;">Çıkarılan Metin</th>
+                    <td>{{ firma_info.extracted_text }}</td>
+                </tr>
+                <tr>
+                    <th>ERP ID</th>
+                    <td>{{ firma_info.erp_id or "-" }}</td>
+                </tr>
+                <tr>
+                    <th>ERP Adı</th>
+                    <td>{{ firma_info.erp_name or "-" }}</td>
+                </tr>
+                <tr>
+                    <th>Aksiyon</th>
+                    <td><span class="status status-{{ firma_info.action }}">{{ firma_info.action }}</span></td>
+                </tr>
+            </table>
+        </div>
+        {% endif %}
+    </div>
+</body>
+</html>

@@ -1,0 +1,19 @@
+{
+  "durum": "alindi",
+  "tedarikci_firma_raw": "HİCRİ ERCİLİ",
+  "alici_firma_raw": "mega",
+  "urun_raw": "Gliserin farma",
+  "marka": null,
+  "mensei": "Yerli",
+  "fiyat": 2.35,
+  "para_birimi": "USD",
+  "birim": "kg",
+  "kdv_haric": true,
+  "ambalaj_raw": "Varil Plastik",
+  "ambalaj_kg": 220,
+  "teslim_yeri": "Mersin",
+  "odeme_sekli": "Peşin",
+  "fiyat_gecerlilik_gun": 2,
+  "musteri_adi_raw": "Mega Kimya Mersin",
+  "belirsiz_alanlar": []
+}

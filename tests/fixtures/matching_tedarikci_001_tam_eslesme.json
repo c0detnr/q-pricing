@@ -1,0 +1,11 @@
+{
+  "entity_type": "tedarikci",
+  "extracted_text": "zaux",
+  "scenario": "tam_eslesme_alias",
+  "description": "Alias tablosunda zaten kayıtlı — direkt eşleşmeli",
+  "mock_aliases": {"zaux": 1},
+  "mock_entities": [{"id": 1, "ad": "ZA-UX Kimya"}],
+  "expected_action": "auto_accept",
+  "expected_entity_id": 1,
+  "expected_confidence": 1.0
+}

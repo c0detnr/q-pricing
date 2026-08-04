@@ -1,0 +1,18 @@
+Alındı:
+Alınmadı: x
+Tedarikçi firma: GRANTA
+Alıcı firma: LÜX
+Ürün: Sitrik Asit monohidrat
+Marka:
+Menşei: İthal
+Fiyat: 1,15
+Usd kg:
+Euro kg: x
+TL kg:
+Kdv ve nak hariç
+Ambalaj: Çuval
+Ambalaj kg: 500
+Teslim Yeri: İzmir
+Ödeme şekli: Peşin
+Fiyat Geçerliliği gün: 3
+Müşteri adı: Lüx Dış Ticaret

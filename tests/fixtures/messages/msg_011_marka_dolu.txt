@@ -1,0 +1,18 @@
+Alındı:
+Alınmadı: x
+Tedarikçi firma: AKKİM
+Alıcı firma: LÜX
+Ürün: Sodyum Hidroksit Payet
+Marka: BASF
+Menşei: İthal
+Fiyat: 0,72
+Usd kg: x
+Euro kg:
+TL kg:
+Kdv hariç
+Ambalaj: Çuval
+Ambalaj kg: 25
+Teslim Yeri: Gemlik
+Ödeme şekli: 60 gün
+Fiyat Geçerliliği gün: 10
+Müşteri adı: Lüx Kimya A.Ş.

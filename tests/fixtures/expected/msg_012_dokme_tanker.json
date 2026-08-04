@@ -1,0 +1,19 @@
+{
+  "durum": "alinmadi",
+  "tedarikci_firma_raw": "AKKİM ÜRETİCİ",
+  "alici_firma_raw": "mega",
+  "urun_raw": "Kostik Sodyum Hidroksit %48 TANKER",
+  "marka": null,
+  "mensei": "Yerli",
+  "fiyat": 0.95,
+  "para_birimi": "USD",
+  "birim": "kg",
+  "kdv_haric": true,
+  "ambalaj_raw": "TANKER",
+  "ambalaj_kg": null,
+  "teslim_yeri": "Yalova",
+  "odeme_sekli": "45 gün vade",
+  "fiyat_gecerlilik_gun": 15,
+  "musteri_adi_raw": "Mega Kimya",
+  "belirsiz_alanlar": []
+}
