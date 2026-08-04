@@ -43,6 +43,73 @@ logger = logging.getLogger(__name__)
 
 router = APIRouter()
 
+
+# ---------------------------------------------------------------------------
+# Gönderen adı çözümleme (ERP.wp_mesaj_hesaplar)
+# ---------------------------------------------------------------------------
+
+
+def _extract_phone_from_jid(jid: str) -> str | None:
+    """WhatsApp JID'den telefon numarasını çıkar.
+
+    Örnekler:
+      905437443802@s.whatsapp.net  -> 905437443802
+      905437443802@s.whatsapp.net/123456 -> 905437443802
+      120363039847466139@g.us       -> None (grup JID'si, bireysel değil)
+    """
+    if not jid:
+        return None
+    # Bireysel JID: numara@s.whatsapp.net veya numara@s.whatsapp.net/device
+    if "s.whatsapp.net" not in jid:
+        return None
+    return jid.split("@")[0]
+
+
+def _lookup_sender_name(
+    participant_jid: str | None, instance_id: str | None = None,
+) -> str | None:
+    """Gönderenin adını ERP.wp_mesaj_hesaplar tablosundan bul.
+
+    İki yöntem dener:
+      1. participant JID'den telefon numarası çıkar -> number ile eşle
+      2. instance_id ile eşle (fromMe mesajlarda participant boş olur)
+
+    Returns:
+        isim değeri (ör. "SATIŞ OĞUZHAN 5589") veya None.
+    """
+    if participant_jid:
+        phone = _extract_phone_from_jid(participant_jid)
+        if phone:
+            try:
+                row = fetch_one(
+                    "SELECT isim FROM ERP.wp_mesaj_hesaplar "
+                    "WHERE number = %s LIMIT 1",
+                    (phone,),
+                )
+                if row and row.get("isim"):
+                    return row["isim"]
+            except Exception:
+                logger.warning(
+                    "wp_mesaj_hesaplar sorgu hatası (number): %s", phone,
+                )
+
+    if instance_id:
+        try:
+            row = fetch_one(
+                "SELECT isim FROM ERP.wp_mesaj_hesaplar "
+                "WHERE instance_id = %s LIMIT 1",
+                (instance_id,),
+            )
+            if row and row.get("isim"):
+                return row["isim"]
+        except Exception:
+            logger.warning(
+                "wp_mesaj_hesaplar sorgu hatası (instance): %s", instance_id,
+            )
+
+    return None
+
+
 _OUTBOUND_NOTIFICATION_PREFIXES = (
     "✅ Eklendi",
     "✅ Onaylandı ve eklendi",
@@ -60,6 +127,7 @@ class WebhookKey(BaseModel):
     remoteJid: str  # noqa: N815 (Evolution API şeması)
     fromMe: bool = False  # noqa: N815
     id: str | None = None
+    participant: str | None = None  # noqa: N815
 
 
 class WebhookData(BaseModel):
@@ -149,7 +217,10 @@ def _verify_secret(request: Request) -> None:
 
 
 def _staging_idempotent_insert(
-    source_message_id: str, raw_text: str, source_remote_jid: str | None = None,
+    source_message_id: str, raw_text: str,
+    source_remote_jid: str | None = None,
+    sender_name: str | None = None,
+    instance_id: str | None = None,
 ) -> tuple[int, bool]:
     """Mesajı staging'e yaz. source_message_id zaten varsa o satırı döndür.
 
@@ -163,9 +234,10 @@ def _staging_idempotent_insert(
     try:
         new_id = execute_insert(
             "INSERT INTO staging_messages "
-            "(source_message_id, source_remote_jid, raw_text, status) "
-            "VALUES (%s, %s, %s, 'pending')",
-            (source_message_id, source_remote_jid, raw_text),
+            "(source_message_id, source_remote_jid, instance_id, sender_name, "
+            "raw_text, status) "
+            "VALUES (%s, %s, %s, %s, %s, 'pending')",
+            (source_message_id, source_remote_jid, instance_id, sender_name, raw_text),
         )
         return new_id, True
     except Exception:  # mysql.connector.IntegrityError
@@ -189,13 +261,16 @@ def _run_pipeline(
     raw_text: str,
     remote_jid: str | None = None,
     source_message_id: str | None = None,
+    sender_name: str | None = None,
 ) -> None:
     """Arka planda pipeline'ı çalıştır (webhook'u bloklamamak için).
 
     remote_jid + source_message_id dolu ise sonuca göre WhatsApp grubuna reply yazar.
     """
     try:
-        outcome = _process_staging_record({"id": staging_id, "raw_text": raw_text})
+        outcome = _process_staging_record(
+            {"id": staging_id, "raw_text": raw_text, "sender_name": sender_name}
+        )
         if not isinstance(outcome, ProcessOutcome):
             logger.error(
                 "Pipeline geçersiz sonuç döndürdü, reply atlandı: "
@@ -280,22 +355,33 @@ async def receive_evolution_webhook(
     # Mesaj ID'si: Evolution key.id yoksa timestamp+remoteJid'den deterministik üret
     source_id = payload.data.key.id or f"{remote_jid}:{payload.data.messageTimestamp}"
 
-    # Idempotent insert
-    staging_id, is_new = _staging_idempotent_insert(source_id, text, remote_jid)
+    # Gönderen adı: önce participant JID'den dene, olmazsa instance_id ile eşle
+    # participant = mesajı yazan kişinin bireysel JID'si (grup mesajlarında)
+    # instance = Evolution instance UUID'si (fromMe mesajlarda participant boş olur)
+    sender_name = _lookup_sender_name(
+        payload.data.key.participant, payload.instance,
+    )
+
+    # Idempotent insert (instance_id'yi de kaydet)
+    staging_id, is_new = _staging_idempotent_insert(
+        source_id, text, remote_jid,
+        sender_name=sender_name, instance_id=payload.instance,
+    )
     logger.info(
         "📨 Evolution mesajı staging'e yazıldı: staging_id=%d source_id=%s remoteJid=%s "
-        "pushName=%s is_new=%s",
+        "pushName=%s sender_name=%s is_new=%s",
         staging_id,
         source_id,
         remote_jid,
         payload.data.pushName,
+        sender_name,
         is_new,
     )
 
     # Yeni kayıt ise pipeline'ı arka planda çalıştır (eski ise zaten işlenmiş)
     if is_new:
         background.add_task(
-            _run_pipeline, staging_id, text, remote_jid, payload.data.key.id
+            _run_pipeline, staging_id, text, remote_jid, payload.data.key.id, sender_name,
         )
 
     return {

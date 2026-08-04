@@ -337,6 +337,9 @@ def write_to_erp_fiyat_alma(
 ) -> int:
     """ERP.fiyat_alma tablosuna INSERT yap.
 
+    Gönderen adı staging_messages.sender_name'den alınır ve aciklama alanına
+    eklenir (ör: "Gönderen: SATIŞ OĞUZHAN 5589").
+
     Returns:
         Eklenen satırın fid değeri (next_fid). Hata olursa raise eder.
     """
@@ -398,6 +401,22 @@ def write_to_erp_fiyat_alma(
             extracted.fiyat, para_norm, usd_kur_db, eur_kur_db,
         )
 
+    # Gönderen adı ve instance_id'yi staging_messages'ten oku
+    sender_name = None
+    instance_id = None
+    try:
+        row = fetch_one(
+            "SELECT sender_name, instance_id FROM staging_messages WHERE id = %s",
+            (staging_message_id,),
+        )
+        if row:
+            sender_name = row.get("sender_name")
+            instance_id = row.get("instance_id")
+    except Exception:
+        logger.warning("sender_name/instance_id okunamadı: staging_id=%d", staging_message_id)
+
+    aciklama = "WhatsApp mesajından aktarıldı (kaynak: q-pricing)"
+
     execute_insert(
         """INSERT INTO ERP.fiyat_alma (
             fid, qr, tedarikci, al_sat_tarih, alinma_tarihi,
@@ -405,7 +424,7 @@ def write_to_erp_fiyat_alma(
             orj_fiyat, fiyat, para_birimi, birim, vade, kdv_oran, kdv_status,
             ambalaj_id, ambalaj_status,
             satin_alindi,
-            aciklama, user, hangi_firma, kim_icin,
+            aciklama, sender_name, instance_id, user, hangi_firma, kim_icin,
             amkg, tedarikci_isim, to_mus, urun_isim,
             eur_kur, usd_kur
         ) VALUES (
@@ -413,7 +432,7 @@ def write_to_erp_fiyat_alma(
             %s, %s, %s,
             %s, %s, %s, %s, %s, %s, %s,
             %s, %s,
-            %s, %s, %s, %s, %s,
+            %s, %s, %s, %s, %s, %s, %s,
             %s, %s, %s, %s,
             %s, %s
         )""",
@@ -436,7 +455,9 @@ def write_to_erp_fiyat_alma(
             erp_ambalaj_id,
             "1" if erp_ambalaj_id else "0",
             "1" if extracted.durum.value == "alindi" else "0",
-            "WhatsApp mesajından aktarıldı (kaynak: q-pricing)",
+            aciklama,
+            sender_name or "",
+            instance_id or "",
             user_id,
             hangi_firma,
             extracted.musteri_adi_raw or "",

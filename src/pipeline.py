@@ -353,7 +353,7 @@ def process_pending_messages(limit: int = 10) -> int:
         Başarıyla işlenen mesaj sayısı
     """
     rows = fetch_all(
-        "SELECT id, raw_text FROM staging_messages "
+        "SELECT id, raw_text, sender_name FROM staging_messages "
         "WHERE status = 'pending' ORDER BY id ASC LIMIT %s",
         (limit,),
     )
