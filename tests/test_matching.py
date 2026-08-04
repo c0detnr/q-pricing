@@ -295,7 +295,7 @@ class TestMatcher:
 
     def test_excluded_entity_dropped_from_db_load(self) -> None:
         """ERP'den gelen ESKİ/İPTAL kayıtları aday listesine girmemeli."""
-        from src.matching.db_loader import EntityRecord, get_entities
+        from src.matching.db_loader import get_entities
 
         fake_rows = [
             {"id": 1, "ad": "Aktif Tedarikçi"},

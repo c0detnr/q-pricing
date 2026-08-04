@@ -99,7 +99,6 @@ def write_to_erp(
     hammadde_id = hammadde_result.matched_entity_id
 
     ambalaj_result = match_results.get("ambalaj")
-    ambalaj_id = ambalaj_result.matched_entity_id if ambalaj_result else None
 
     # ERP'ye yaz
     try:
@@ -374,8 +373,8 @@ def write_to_erp_fiyat_alma(
     )
 
     # ERP.fiyat_alma.para_birimi: form "usd"|"euro"|"tl" bekler
-    _PARA_BIRIMI_MAP = {"USD": "usd", "EUR": "euro", "TRY": "tl"}
-    erp_para_birimi = _PARA_BIRIMI_MAP.get(para_birimi_raw) if para_birimi_raw else ""
+    para_birimi_map = {"USD": "usd", "EUR": "euro", "TRY": "tl"}
+    erp_para_birimi = para_birimi_map.get(para_birimi_raw) if para_birimi_raw else ""
 
     if extracted.fiyat is not None:
         usd_kur, eur_kur = _fetch_kur()

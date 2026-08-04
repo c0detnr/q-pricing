@@ -7,7 +7,9 @@ Kullanım:
     memory_store.save_extraction(staging_id, extracted, raw_text)
 
     # Eşleştirme kararını kaydet
-    memory_store.save_match_decision(staging_id, entity_type, extracted_text, matched_entity_id, action)
+    memory_store.save_match_decision(
+        staging_id, entity_type, extracted_text, matched_entity_id, action,
+    )
 
     # Geçmiş kararları ara
     results = memory_store.search_similar("zaux", entity_type="tedarikci")

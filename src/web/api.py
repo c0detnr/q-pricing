@@ -14,13 +14,19 @@ from pydantic import BaseModel
 from src.db.connection import execute_insert, execute_update, fetch_all, fetch_one
 from src.erp.writer import write_to_erp, write_to_erp_fiyat_alma
 from src.extraction.schema import DurumTipi, HammaddeMesaji, ParaBirimi
-from src.ingestion.evolution import fetch_groups, fetch_instances, reply_to_staging_message
+from src.ingestion.evolution import (
+    _send_whatsapp_reply,
+    fetch_groups,
+    fetch_instances,
+    reply_to_staging_message,
+)
 from src.matching.db_loader import save_alias
 from src.matching.matcher import match_field
 from src.matching.models import EntityType, MatchResult
 from src.matching.normalizer import normalize
 from src.memory.store import memory_store
 from src.pipeline import _process_staging_record, process_pending_messages
+from src.settings.service import settings_service
 
 logger = logging.getLogger(__name__)
 
@@ -101,6 +107,62 @@ async def health():
     except Exception:
         pass
     return {"status": "ok", "version": "0.1.0", "db": db_ok}
+
+
+@router.get("/cron/notify-pending-review")
+async def cron_notify_pending_review():
+    """Cron görevi: onay bekleyen kayıt sayısını kontrol et, 1'den fazlaysa WhatsApp grubuna bildir.
+
+    Her saat başı çalıştırılması için tasarlanmıştır.
+
+    Returns:
+        {"pending_count": N, "notified": true/false, "message": "..."}
+    """
+    rows = fetch_all(
+        """SELECT COUNT(*) AS cnt
+           FROM match_review_queue
+           WHERE resolved_at IS NULL"""
+    )
+    pending_count = rows[0]["cnt"] if rows else 0
+
+    notified = False
+    message = "Bekleyen kayıt yok."
+
+    if pending_count > 1:
+        group_jids = settings_service.get_group_jids()
+        if not group_jids:
+            message = f"{pending_count} adet onay bekleyen kayıt var ama grup JID'si tanımlanmamış."
+            logger.warning(message)
+        else:
+            text = (
+                f"*{pending_count}* adet onay bekleyen kayıt var.\n\n"
+                "http://192.168.1.66/erp/onay-kuyrugu"
+            )
+            success_count = 0
+            for jid in group_jids:
+                ok = _send_whatsapp_reply(jid, text)
+                if ok:
+                    success_count += 1
+            if success_count > 0:
+                notified = True
+                message = (
+                    f"{pending_count} adet onay bekleyen kayıt için "
+                    f"{success_count}/{len(group_jids)} gruba bildirim gönderildi."
+                )
+            else:
+                message = (
+                    f"{pending_count} adet onay bekleyen kayıt var ama "
+                    "bildirim gönderilemedi (Evolution hatalı)."
+                )
+    else:
+        message = f"Onay bekleyen kayıt sayısı {pending_count} (eşik: >1), bildirim gerekmez."
+
+    logger.info("cron/notify-pending-review: pending=%d notified=%s", pending_count, notified)
+    return {
+        "pending_count": pending_count,
+        "notified": notified,
+        "message": message,
+    }
 
 
 # ---------------------------------------------------------------------------
@@ -285,7 +347,7 @@ async def extract_message(raw_text: str = Form(...)):
 
 _ENTITY_SEARCH_MAP = {
     "tedarikci": ("ERP.tedarikciler", "tid", "firma_adi", "AND sil = 0"),
-    "hammadde": ("ERP.urunler", "urun_id", "isim", "AND sil = 0 AND onay = 1"),
+    "hammadde": ("ERP.urunler", "urun_id", "isim", "AND sil = 0 AND onay = 1 AND recete = 0"),
     "ambalaj": ("ERP.ambalajlar", "ambalaj_id", "isim", ""),
     "firma": (
         "ERP.firma_isimleri", "firma_isim_id",
@@ -700,8 +762,8 @@ async def write_to_erp_api(staging_id: int = Form(...)):
                     matched_entity_name=mr.get("matched_entity_name"),
                 )
 
-        erp_id = write_to_erp(extracted, match_results, staging_id)
-        return {"status": "ok", "erp_record_id": erp_id}
+        local_id, erp_fid = write_to_erp(extracted, match_results, staging_id)
+        return {"status": "ok", "erp_record_id": local_id, "erp_fid": erp_fid}
 
     except Exception as exc:
         logger.exception("Manuel ERP yazma hatası: staging_id=%d", staging_id)

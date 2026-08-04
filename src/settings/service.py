@@ -9,7 +9,7 @@ import logging
 from typing import Any
 
 from src.db.config import settings as env_settings
-from src.db.connection import execute_insert, fetch_one, fetch_all
+from src.db.connection import execute_insert, fetch_all, fetch_one
 
 logger = logging.getLogger(__name__)
 

@@ -15,15 +15,11 @@ Tüm DB çağrıları mock'lanmıştır.
 
 import asyncio
 import json
-
 from unittest.mock import patch
-
-import pytest
 
 from src.extraction.schema import DurumTipi, HammaddeMesaji
 from src.matching.matcher import match_field
 from src.matching.models import EntityType, MatchAction, MatchCandidate, MatchResult
-
 
 # ---------------------------------------------------------------------------
 # Pipeline: AUTO_ACCEPT → alias persist
@@ -365,7 +361,6 @@ class TestResolveReviewSendsWhatsAppReply:
         mock_memory,
         mock_reply,
     ):
-        import json
 
         from src.web.app import resolve_review
 
@@ -416,7 +411,7 @@ class TestAliasBypassesFuzzyAndLlm:
 
     def test_alias_hit_skips_fuzzy_and_llm(self):
         with (
-            patch("src.matching.matcher.check_alias_exact_match", return_value=42) as mock_alias,
+            patch("src.matching.matcher.check_alias_exact_match", return_value=42) as _mock_alias,
             patch("src.matching.matcher.get_entities") as mock_get_entities,
             patch("src.matching.matcher.llm_pick_candidate") as mock_llm,
         ):

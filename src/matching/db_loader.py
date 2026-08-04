@@ -33,7 +33,7 @@ _TABLE_MAP = {
 # Ek filtre: sadece aktif/sil_inmemiş kayıtları getir
 _FILTER_MAP = {
     EntityType.TEDARIKCI: " AND sil = 0",
-    EntityType.HAMMADDE: " AND sil = 0 AND onay = 1",
+    EntityType.HAMMADDE: " AND sil = 0 AND onay = 1 AND recete = 0",
     EntityType.AMBALAJ: "",  # ambalajlarda sil/onay yok
 }
 
@@ -55,7 +55,8 @@ def _fetch_all_from_table(table_info: tuple[str, str, str]) -> list[EntityRecord
         if tinfo[0] == full_table:
             filter_sql = _FILTER_MAP.get(etype, "")
             break
-    rows = fetch_all(f"SELECT {id_col} AS id, {name_col} AS ad FROM {full_table} WHERE 1=1{filter_sql}")
+    query = f"SELECT {id_col} AS id, {name_col} AS ad FROM {full_table} WHERE 1=1{filter_sql}"
+    rows = fetch_all(query)
     return [
         EntityRecord(id=row["id"], ad=row["ad"])
         for row in rows

@@ -145,7 +145,7 @@ JSON ŞEMASI:
   "mensei": string | null,
   "fiyat": float | null,
   "para_birimi": "USD" | "EUR" | "TRY" | null,
-  "birim": "kg" | "lt" | "adet" | "m3" | null,  // Usd/Euro/TL kg/lt/adet/m3 satırındaki birim; yoksa null
+  "birim": "kg" | "lt" | "adet" | "m3" | null,  // Usd/Euro/TL satırındaki birim; yoksa null
   "kdv_haric": true,
   "ambalaj_raw": string | null,
   "ambalaj_kg": float | null,

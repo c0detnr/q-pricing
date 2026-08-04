@@ -64,21 +64,6 @@
         .info-row .label { color: var(--text-muted); font-weight: 500; }
         .info-row .value { font-family: "SF Mono", "Cascadia Code", "Consolas", monospace; font-size: 0.85rem; }
 
-        select, button {
-            padding: 0.6rem 1rem;
-            border-radius: var(--radius);
-            font-size: 0.9rem;
-            font-weight: 500;
-        }
-        select {
-            width: 100%;
-            border: 1px solid var(--border);
-            background: var(--surface);
-            color: var(--text);
-            margin-bottom: 1rem;
-        }
-        select:focus { outline: none; border-color: var(--accent); }
-
         button {
             background: var(--accent);
             color: #fff;
@@ -95,20 +80,6 @@
         button.secondary:hover { background: #f5f5f5; }
         button.success { background: var(--success); }
         button.success:hover { background: #15803d; }
-
-        .group-list { max-height: 400px; overflow-y: auto; border: 1px solid var(--border); border-radius: var(--radius); padding: 0.5rem; }
-        .group-item {
-            display: flex;
-            align-items: center;
-            gap: 0.75rem;
-            padding: 0.5rem;
-            border-radius: 4px;
-            cursor: pointer;
-        }
-        .group-item:hover { background: #fafafa; }
-        .group-item input[type="checkbox"] { width: 1rem; height: 1rem; cursor: pointer; }
-        .group-item .group-name { font-size: 0.9rem; font-weight: 500; }
-        .group-item .group-jid { font-size: 0.75rem; color: var(--text-muted); font-family: "SF Mono", "Cascadia Code", "Consolas", monospace; }
 
         .toast {
             display: none;
@@ -157,37 +128,17 @@
         <div class="card">
             <h2>📡 Instance</h2>
             <p style="font-size:0.85rem; color:var(--text-muted); margin-bottom:1rem;">
-                Evolution API'den instance'ları çek, ardından birini seç.
+                Instance adını yaz. <code>.env</code>'deki <code>EVOLUTION_INSTANCE_NAME</code> gibi.
             </p>
-            <button id="fetch-instances-btn" class="secondary">📡 Instance'ları Getir</button>
-            <div id="instance-loading" style="display:none; margin-top:0.75rem;">
-                <span class="spinner"></span> Yükleniyor...
-            </div>
-            <div id="instance-select-wrapper" style="display:none; margin-top:1rem;">
-                <select id="instance-select">
-                    <option value="">— Instance seç —</option>
-                </select>
-            </div>
-            <div id="instance-error" style="display:none; margin-top:0.75rem; color:var(--danger); font-size:0.85rem;"></div>
+            <input id="instance-input" type="text" placeholder="örn: q-pricing-instance" style="width:100%; padding:0.6rem; border:1px solid var(--border); border-radius:6px; background:var(--bg); color:var(--text); font-size:0.9rem; font-family:monospace; box-sizing:border-box;" />
         </div>
 
         <div class="card">
             <h2>👥 Gruplar</h2>
             <p style="font-size:0.85rem; color:var(--text-muted); margin-bottom:1rem;">
-                Instance seçtikten sonra gruplar otomatik yüklenir. Birden fazla seçebilirsin.
+                Grup JID'lerini virgülle ayırarak yaz. <code>.env</code>'deki <code>EVOLUTION_GROUP_JIDS</code> gibi.
             </p>
-            <div id="groups-loading" style="display:none;">
-                <span class="spinner"></span> Gruplar yükleniyor...
-            </div>
-            <div id="groups-container" style="display:none;">
-                <div id="group-list" class="group-list"></div>
-                <div style="margin-top:0.75rem; display:flex; gap:0.5rem;">
-                    <button id="select-all-groups" class="secondary" style="flex:1;">Tümünü Seç</button>
-                    <button id="deselect-all-groups" class="secondary" style="flex:1;">Tümünü Kaldır</button>
-                </div>
-            </div>
-            <div id="groups-error" style="display:none; margin-top:0.75rem; color:var(--danger); font-size:0.85rem;"></div>
-            <div id="groups-empty" class="empty" style="display:none;">Bu instance'a ait grup bulunamadı.</div>
+            <textarea id="groups-textarea" rows="3" placeholder="örn: 905551234567-123456@g.us, 905559876543-654321@g.us" style="width:100%; padding:0.6rem; border:1px solid var(--border); border-radius:6px; background:var(--bg); color:var(--text); font-size:0.9rem; font-family:monospace; box-sizing:border-box; resize:vertical;"></textarea>
         </div>
 
         <div style="margin-top:1.5rem;">
@@ -197,21 +148,10 @@
 
     <script>
         const toast = document.getElementById('toast');
-        const fetchInstancesBtn = document.getElementById('fetch-instances-btn');
-        const instanceSelect = document.getElementById('instance-select');
-        const instanceSelectWrapper = document.getElementById('instance-select-wrapper');
-        const instanceLoading = document.getElementById('instance-loading');
-        const instanceError = document.getElementById('instance-error');
-        const groupsContainer = document.getElementById('groups-container');
-        const groupList = document.getElementById('group-list');
-        const groupsLoading = document.getElementById('groups-loading');
-        const groupsError = document.getElementById('groups-error');
-        const groupsEmpty = document.getElementById('groups-empty');
+        const instanceInput = document.getElementById('instance-input');
+        const groupsTextarea = document.getElementById('groups-textarea');
         const saveBtn = document.getElementById('save-btn');
-        const selectAllBtn = document.getElementById('select-all-groups');
-        const deselectAllBtn = document.getElementById('deselect-all-groups');
 
-        let currentGroups = [];
         let savedInstanceName = null;
         let savedGroupJids = [];
 
@@ -238,164 +178,39 @@
                 savedInstanceName = data.instance_name;
                 savedGroupJids = data.group_jids || [];
                 if (savedInstanceName) {
-                    fetchInstancesBtn.textContent = '📡 Instance' + (savedInstanceName ? ' (' + savedInstanceName + ')' : 'ları Getir');
+                    instanceInput.value = savedInstanceName;
                 }
+                if (savedGroupJids.length) {
+                    groupsTextarea.value = savedGroupJids.join(', ');
+                }
+                updateSaveButton();
             } catch (e) {
                 // sessiz
             }
         }
         loadSettings();
 
-        // Instance'ları getir
-        fetchInstancesBtn.addEventListener('click', async () => {
-            instanceLoading.style.display = 'block';
-            instanceError.style.display = 'none';
-            instanceSelectWrapper.style.display = 'none';
-            fetchInstancesBtn.disabled = true;
-
-            try {
-                const resp = await fetch('/api/v1/evolution/instances');
-                if (!resp.ok) {
-                    const errData = await resp.json().catch(() => ({}));
-                    throw new Error(errData.detail || 'Instance listesi alınamadı');
-                }
-                const instances = await resp.json();
-                instanceLoading.style.display = 'none';
-
-                if (!instances.length) {
-                    instanceError.textContent = 'Hiç instance bulunamadı. Evolution API key kontrol et.';
-                    instanceError.style.display = 'block';
-                    fetchInstancesBtn.disabled = false;
-                    return;
-                }
-
-                instanceSelect.innerHTML = '<option value="">— Instance seç —</option>';
-                let selectedFound = false;
-                for (const inst of instances) {
-                    const opt = document.createElement('option');
-                    opt.value = inst.instanceName;
-                    opt.textContent = inst.instanceName + (inst.status ? ' [' + inst.status + ']' : '') + (inst.profileName ? ' — ' + inst.profileName : '');
-                    if (inst.instanceName === savedInstanceName) {
-                        opt.selected = true;
-                        selectedFound = true;
-                    }
-                    instanceSelect.appendChild(opt);
-                }
-                instanceSelectWrapper.style.display = 'block';
-                fetchInstancesBtn.textContent = '📡 Instance' + (savedInstanceName ? ' (' + savedInstanceName + ')' : 'ları Tekrar Getir');
-                fetchInstancesBtn.disabled = false;
-
-                if (selectedFound) {
-                    loadGroups(savedInstanceName);
-                }
-            } catch (e) {
-                instanceLoading.style.display = 'none';
-                instanceError.textContent = e.message;
-                instanceError.style.display = 'block';
-                fetchInstancesBtn.disabled = false;
-            }
-        });
-
-        // Instance seçilince grupları yükle
-        instanceSelect.addEventListener('change', () => {
-            const name = instanceSelect.value;
-            if (name) {
-                loadGroups(name);
-            } else {
-                groupsContainer.style.display = 'none';
-                groupsEmpty.style.display = 'none';
-                groupsError.style.display = 'none';
-                updateSaveButton();
-            }
-        });
-
-        async function loadGroups(instanceName) {
-            groupsLoading.style.display = 'block';
-            groupsContainer.style.display = 'none';
-            groupsEmpty.style.display = 'none';
-            groupsError.style.display = 'none';
-
-            try {
-                const resp = await fetch('/api/v1/evolution/groups/' + encodeURIComponent(instanceName));
-                if (!resp.ok) {
-                    const errData = await resp.json().catch(() => ({}));
-                    throw new Error(errData.detail || 'Grup listesi alınamadı');
-                }
-                const groups = await resp.json();
-                groupsLoading.style.display = 'none';
-
-                if (!groups.length) {
-                    groupsEmpty.style.display = 'block';
-                    currentGroups = [];
-                    updateSaveButton();
-                    return;
-                }
-
-                currentGroups = groups;
-                groupList.innerHTML = '';
-                for (const g of groups) {
-                    const label = document.createElement('label');
-                    label.className = 'group-item';
-                    const cb = document.createElement('input');
-                    cb.type = 'checkbox';
-                    cb.value = g.groupJid;
-                    cb.checked = savedGroupJids.includes(g.groupJid);
-                    cb.addEventListener('change', updateSaveButton);
-                    const div = document.createElement('div');
-                    div.innerHTML = '<div class="group-name">' + escapeHtml(g.subject || '(isimsiz grup)') + '</div>' +
-                        '<div class="group-jid">' + escapeHtml(g.groupJid) + '</div>';
-                    label.appendChild(cb);
-                    label.appendChild(div);
-                    groupList.appendChild(label);
-                }
-                groupsContainer.style.display = 'block';
-                updateSaveButton();
-            } catch (e) {
-                groupsLoading.style.display = 'none';
-                groupsError.textContent = e.message;
-                groupsError.style.display = 'block';
-                currentGroups = [];
-                updateSaveButton();
-            }
-        }
-
-        function escapeHtml(text) {
-            const div = document.createElement('div');
-            div.textContent = text;
-            return div.innerHTML;
-        }
-
-        function getSelectedJids() {
-            const checkboxes = groupList.querySelectorAll('input[type="checkbox"]:checked');
-            return Array.from(checkboxes).map(cb => cb.value);
-        }
+        // Input değişikliklerinde butonu güncelle
+        instanceInput.addEventListener('input', updateSaveButton);
+        groupsTextarea.addEventListener('input', updateSaveButton);
 
         function updateSaveButton() {
-            const selected = getSelectedJids();
-            const instanceName = instanceSelect.value;
+            const instanceName = instanceInput.value.trim();
             saveBtn.disabled = !instanceName;
-            if (selected.length) {
-                saveBtn.textContent = '💾 Kaydet (' + selected.length + ' grup)';
+            const raw = groupsTextarea.value.trim();
+            if (raw) {
+                const count = raw.split(',').filter(s => s.trim()).length;
+                saveBtn.textContent = '💾 Kaydet (' + count + ' grup)';
             } else {
-                saveBtn.textContent = '💾 Kaydet (grup seçilmedi — tüm gruplar kabul edilir)';
+                saveBtn.textContent = '💾 Kaydet (grup yok — tüm gruplar kabul edilir)';
             }
         }
-
-        selectAllBtn.addEventListener('click', () => {
-            groupList.querySelectorAll('input[type="checkbox"]').forEach(cb => cb.checked = true);
-            updateSaveButton();
-        });
-
-        deselectAllBtn.addEventListener('click', () => {
-            groupList.querySelectorAll('input[type="checkbox"]').forEach(cb => cb.checked = false);
-            updateSaveButton();
-        });
 
         // Kaydet
         saveBtn.addEventListener('click', async () => {
-            const instanceName = instanceSelect.value;
+            const instanceName = instanceInput.value.trim();
             if (!instanceName) return;
-            const groupJids = getSelectedJids();
+            const groupJids = groupsTextarea.value.split(',').map(s => s.trim()).filter(s => s.length > 0);
             saveBtn.disabled = true;
             saveBtn.textContent = '💾 Kaydediliyor...';
 
@@ -412,7 +227,6 @@
                 savedInstanceName = instanceName;
                 savedGroupJids = groupJids;
                 showToast('✅ Ayarlar kaydedildi. Instance: ' + instanceName + (groupJids.length ? ', ' + groupJids.length + ' grup' : ', tüm gruplar'), 'success');
-                fetchInstancesBtn.textContent = '📡 Instance' + (savedInstanceName ? ' (' + savedInstanceName + ')' : 'ları Getir');
             } catch (e) {
                 showToast('❌ ' + e.message, 'error');
             } finally {

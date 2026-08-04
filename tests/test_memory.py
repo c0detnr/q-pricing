@@ -5,13 +5,11 @@ Tüm mem0 çağrıları mock'lanır — gerçek API/vektör DB'sine bağlanılma
 
 from __future__ import annotations
 
-from typing import Any
 from unittest.mock import MagicMock, patch
 
 import pytest
 
 from src.memory.store import MemoryStore, _build_mem0_config
-
 
 # =========================================================================
 # _build_mem0_config
@@ -65,7 +63,7 @@ class TestMemoryStoreSingleton:
 
     def test_singleton_initialized_once(self):
         """__init__ sadece bir kere çalışmalı."""
-        with patch.object(MemoryStore, "__init__", return_value=None) as mock_init:
+        with patch.object(MemoryStore, "__init__", return_value=None):
             MemoryStore()
             MemoryStore()
             # Singleton olduğu için ikinci çağrıda __init__ tekrar çalışır
@@ -173,7 +171,7 @@ class TestMemoryStoreEnabled:
 
     def test_save_extraction_calls_memory_add(self):
         """save_extraction Memory.add() çağırmalı."""
-        result = self.store.save_extraction(42, "test mesajı", {"fiyat": 100})
+        self.store.save_extraction(42, "test mesajı", {"fiyat": 100})
         self.mock_memory.add.assert_called_once()
         call_kwargs = self.mock_memory.add.call_args[1]
         assert call_kwargs["user_id"] == "pipeline"
@@ -183,7 +181,7 @@ class TestMemoryStoreEnabled:
 
     def test_save_match_decision_calls_memory_add(self):
         """save_match_decision Memory.add() çağırmalı."""
-        result = self.store.save_match_decision(
+        self.store.save_match_decision(
             staging_id=7,
             entity_type="hammadde",
             extracted_text="gliserin",
@@ -201,7 +199,7 @@ class TestMemoryStoreEnabled:
 
     def test_save_pipeline_step_calls_memory_add(self):
         """save_pipeline_step Memory.add() çağırmalı."""
-        result = self.store.save_pipeline_step(
+        self.store.save_pipeline_step(
             staging_id=3,
             step="extraction",
             status="success",
@@ -217,7 +215,7 @@ class TestMemoryStoreEnabled:
     def test_search_similar_calls_memory_search(self):
         """search_similar Memory.search() çağırmalı — user_id filters içinde."""
         self.mock_memory.search.return_value = {"results": []}
-        results = self.store.search_similar("zaux", entity_type="tedarikci")
+        self.store.search_similar("zaux", entity_type="tedarikci")
         self.mock_memory.search.assert_called_once()
         call_kwargs = self.mock_memory.search.call_args[1]
         assert call_kwargs["filters"]["user_id"] == "pipeline"
@@ -252,7 +250,7 @@ class TestMemoryStoreEnabled:
     def test_get_all_calls_memory_get_all(self):
         """get_all_memories Memory.get_all() çağırmalı — user_id filters içinde."""
         self.mock_memory.get_all.return_value = {"results": []}
-        results = self.store.get_all_memories()
+        self.store.get_all_memories()
         self.mock_memory.get_all.assert_called_once()
         call_kwargs = self.mock_memory.get_all.call_args[1]
         assert call_kwargs["filters"]["user_id"] == "pipeline"

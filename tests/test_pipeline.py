@@ -8,14 +8,13 @@ from unittest.mock import patch
 
 import pytest
 
-from src.extraction.schema import HammaddeMesaji, DurumTipi
+from src.extraction.schema import DurumTipi, HammaddeMesaji
 from src.matching.models import (
     EntityType,
     MatchAction,
     MatchCandidate,
     MatchResult,
 )
-
 
 # =========================================================================
 # ERP Writer Testleri
@@ -117,9 +116,9 @@ class TestErpWriter:
             ),
         }
 
-        erp_id = write_to_erp(extracted, match_results, staging_message_id=1)
+        local_id, erp_fid = write_to_erp(extracted, match_results, staging_message_id=1)
 
-        assert erp_id == 100
+        assert local_id == 100
         mock_update.assert_called_once_with(
             "UPDATE staging_messages SET status = 'inserted', erp_record_id = %s WHERE id = %s",
             (100, 1),
@@ -172,9 +171,9 @@ class TestErpWriter:
             ),
         }
 
-        erp_id = write_to_erp(extracted, match_results, staging_message_id=1)
+        out = write_to_erp(extracted, match_results, staging_message_id=1)
 
-        assert erp_id is None
+        assert out == (None, None)
         # Hata durumunda failed set edilmeli
         mock_update.assert_called_once_with(
             "UPDATE staging_messages SET status = 'failed' WHERE id = %s",
@@ -284,7 +283,8 @@ class TestGetErpFirmaId:
 
         mock_fetch_all.return_value = _FIRMA_ISIMLERI_SAMPLE
 
-        with patch.object(__import__("src.erp.writer", fromlist=["logger"]).logger, "warning") as mock_warn:
+        wr_logger = __import__("src.erp.writer", fromlist=["logger"]).logger
+        with patch.object(wr_logger, "warning") as mock_warn:
             result = _get_erp_firma_id("TANIMSIZ FIRMA XYZ")
 
         assert result == "1"

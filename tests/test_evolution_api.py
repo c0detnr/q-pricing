@@ -3,10 +3,11 @@
 httpx.Client mock'lanır; gerçek ağ çağrısı yapılmaz.
 """
 
+from unittest.mock import MagicMock, patch
+
 import httpx
 import pytest
 from fastapi import HTTPException
-from unittest.mock import MagicMock, patch
 
 from src.ingestion.evolution import fetch_groups, fetch_instances
 

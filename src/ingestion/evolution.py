@@ -436,7 +436,10 @@ def fetch_instances() -> list[dict[str, Any]]:
         raise HTTPException(status_code=502, detail=f"Evolution API'ye ulaşılamadı: {exc}")
 
     if resp.status_code == 401 or resp.status_code == 403:
-        raise HTTPException(status_code=502, detail="API key yetkisiz (global key gerekli olabilir)")
+        raise HTTPException(
+            status_code=502,
+            detail="API key yetkisiz (global key gerekli olabilir)",
+        )
     if resp.status_code >= 400:
         raise HTTPException(status_code=502, detail=f"Evolution hata: {resp.status_code}")
 

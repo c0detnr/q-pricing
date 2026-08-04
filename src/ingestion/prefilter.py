@@ -8,7 +8,6 @@ gönderilmeden elenir, staging_messages'da 'ignored' olarak işaretlenir.
 
 import logging
 import re
-from typing import Optional
 
 logger = logging.getLogger(__name__)
 

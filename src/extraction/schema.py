@@ -30,7 +30,8 @@ class HammaddeMesaji(BaseModel):
     mensei: Optional[str] = None           # "Yerli" / "İthal" vb.
     fiyat: Optional[float] = None
     para_birimi: Optional[ParaBirimi] = None
-    birim: Optional[str] = None  # "kg" / "lt" / "adet" / "m3" — Usd/Euro/TL satırındaki birimden çıkarılır
+    # "kg" / "lt" / "adet" / "m3" — Usd/Euro/TL satırındaki birimden çıkarılır
+    birim: Optional[str] = None
     kdv_haric: bool = True
     ambalaj_raw: Optional[str] = None
     ambalaj_kg: Optional[float] = None

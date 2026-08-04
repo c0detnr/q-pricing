@@ -14,7 +14,7 @@ import logging
 from dataclasses import dataclass
 from typing import Any
 
-from src.db.connection import execute_insert, execute_update, fetch_all, fetch_one
+from src.db.connection import execute_insert, execute_update, fetch_all
 from src.erp.writer import write_to_erp
 from src.extraction.extractor import extract_from_message
 from src.extraction.schema import HammaddeMesaji

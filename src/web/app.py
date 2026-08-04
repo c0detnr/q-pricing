@@ -471,7 +471,7 @@ async def resolve_review(
 # name_column virgülle ayrılmış birden çok kolon olabilir (OR ile aranır).
 _ENTITY_SEARCH_MAP = {
     "tedarikci": ("ERP.tedarikciler", "tid", "firma_adi", "AND sil = 0"),
-    "hammadde": ("ERP.urunler", "urun_id", "isim", "AND sil = 0 AND onay = 1"),
+    "hammadde": ("ERP.urunler", "urun_id", "isim", "AND sil = 0 AND onay = 1 AND recete = 0"),
     "ambalaj": ("ERP.ambalajlar", "ambalaj_id", "isim", ""),
     "firma": (
         "ERP.firma_isimleri", "firma_isim_id",
