@@ -188,7 +188,7 @@ class TestWriteToErpFiyatAlmaUsd:
         self, fiyat=1.50, para_birimi=ParaBirimi.USD,
     ) -> HammaddeMesaji:
         return HammaddeMesaji(
-            durum=DurumTipi.ALINDI,
+            durum=DurumTipi.ALINMADI,
             fiyat=fiyat,
             para_birimi=para_birimi,
             birim="kg",

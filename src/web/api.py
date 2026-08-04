@@ -606,8 +606,14 @@ async def resolve_review_api(
                     staging_id, erp_fid,
                 )
 
-            except Exception:
+            except Exception as exc:
                 logger.exception("Review API ERP yazma hatası: staging_id=%d", staging_id)
+                error_msg = str(exc)
+                if "miktar/adet eksik" in error_msg:
+                    reply_text = (
+                        f"⛔ Miktar verisi olmadığı için giriş yapılamadı  id:#{staging_id}"
+                    )
+                    reply_to_staging_message(staging_id, reply_text)
 
     elif action == "reject":
         execute_update(

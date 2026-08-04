@@ -435,7 +435,15 @@ def _write_to_erp_fiyat_alma(
         alinan_miktar is not None and alinan_miktar > 0
         and alinan_adet is not None and alinan_adet > 0
     )
-    stok_atlandi = extracted.durum.value == "alindi" and not miktar_ok
+
+    # durum "alindi" ama miktar/adet yoksa hiç INSERT yapma
+    if extracted.durum.value == "alindi" and not miktar_ok:
+        raise ValueError(
+            f"Stok girişi için miktar/adet eksik: "
+            f"staging_id={staging_message_id} miktar={alinan_miktar} adet={alinan_adet}"
+        )
+
+    stok_atlandi = False
     alinan_miktar_num = float(alinan_miktar) if alinan_miktar is not None else 0.0
     alinan_adet_num = int(alinan_adet) if alinan_adet is not None else 0
     alinan_miktar_str = str(alinan_miktar) if alinan_miktar is not None else ""

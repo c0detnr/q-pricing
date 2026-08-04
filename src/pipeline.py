@@ -94,6 +94,8 @@ def _format_outcome_message(
         return f"🟡 Onay gerekiyor  id:#{sid}"
 
     if status == "failed":
+        if outcome.error and "miktar/adet eksik" in outcome.error:
+            return f"⛔ Miktar verisi olmadığı için giriş yapılamadı  id:#{sid}"
         return f"⛔ Eklenemedi  id:#{sid}  (hata)"
 
     # ignored veya extracted: ya ön filtre eledi ya da eşleşme yapılamadı
