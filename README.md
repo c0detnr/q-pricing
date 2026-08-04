@@ -14,8 +14,8 @@ copy .env.example .env   # sonra gerçek değerleri gir
 ```
 
 ## Web Arayüzü Fastapi çalıştırma
-```uv run uvicorn src.web.app:app --host 0.0.0.0 --port 8000 --reload
-```
+```uv run uvicorn src.web.app:app --host 0.0.0.0 --port 8000 --reload```
+
 
 ## Çalıştırma
 ```powershell
