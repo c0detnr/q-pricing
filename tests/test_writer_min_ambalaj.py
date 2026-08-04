@@ -29,7 +29,7 @@ def _make_match_results() -> dict:
 
 def _make_extracted(alinan_miktar=20) -> HammaddeMesaji:
     return HammaddeMesaji(
-        durum=DurumTipi.ALINDI,
+        durum=DurumTipi.ALINDI if alinan_miktar is not None else DurumTipi.ALINMADI,
         fiyat=1.50,
         para_birimi=ParaBirimi.USD,
         birim="kg",
@@ -43,8 +43,9 @@ def _capture_write(alinan_miktar):
     captured = {}
 
     def fake(sql, params):
-        captured["sql"] = sql
-        captured["params"] = params
+        if "INSERT INTO ERP.fiyat_alma (" in sql:
+            captured["sql"] = sql
+            captured["params"] = params
         return 12345
 
     with patch.object(writer, "_fetch_kur", return_value=(47.0, 54.0)), \

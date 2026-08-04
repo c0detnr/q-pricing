@@ -585,6 +585,11 @@ Kayıt anında geçerli olur; restart gerekmez.
 ### POST /evolution/webhook
 
 Evolution API'nin WhatsApp mesajları için attığı webhook.
+
+Grup mesajında `data.key.participant`, `data.key.participantAlt` veya kök
+`sender` içindeki telefon numarası `ERP.wp_mesaj_hesaplar.number` ile eşleşirse,
+satırdaki insan okunur `isim` değeri fiyat kaydının `sender_name` ve
+`instance_id` alanlarına yazılır.
 **Bu endpoint q-pricing'in dış çağrıları içindir — kendi API tüketicileriniz bu endpoint'i kullanmaz.**
 
 - Header: `x-webhook-secret` (opsiyonel, `EVOLUTION_WEBHOOK_SECRET` set edilmişse zorunlu)

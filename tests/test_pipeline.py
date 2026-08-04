@@ -62,7 +62,7 @@ class TestErpWriter:
 
         write_to_erp_fiyat_alma(extracted, match_results, staging_message_id=1)
 
-        sql, params = mock_insert.call_args.args
+        sql, params = mock_insert.call_args_list[0].args
         assert "al_sat_tarih, alinma_tarih" in sql
         assert params[2] == 42  # Tedarikçi eşleşmesinden gelen ERP.tedarikciler.tid
         assert params[3] == datetime.date.today()

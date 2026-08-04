@@ -65,47 +65,24 @@ def _extract_phone_from_jid(jid: str) -> str | None:
     return jid.split("@")[0]
 
 
-def _lookup_sender_name(
-    participant_jid: str | None, instance_id: str | None = None,
-) -> str | None:
-    """Gönderenin adını ERP.wp_mesaj_hesaplar tablosundan bul.
+def _lookup_sender_name(*candidate_jids: str | None) -> str | None:
+    """Gönderen JID adaylarından insan okunur ERP adını bul."""
+    for jid in candidate_jids:
+        phone = _extract_phone_from_jid(jid or "")
+        if not phone:
+            continue
 
-    İki yöntem dener:
-      1. participant JID'den telefon numarası çıkar -> number ile eşle
-      2. instance_id ile eşle (fromMe mesajlarda participant boş olur)
-
-    Returns:
-        isim değeri (ör. "SATIŞ OĞUZHAN 5589") veya None.
-    """
-    if participant_jid:
-        phone = _extract_phone_from_jid(participant_jid)
-        if phone:
-            try:
-                row = fetch_one(
-                    "SELECT isim FROM ERP.wp_mesaj_hesaplar "
-                    "WHERE number = %s LIMIT 1",
-                    (phone,),
-                )
-                if row and row.get("isim"):
-                    return row["isim"]
-            except Exception:
-                logger.warning(
-                    "wp_mesaj_hesaplar sorgu hatası (number): %s", phone,
-                )
-
-    if instance_id:
         try:
             row = fetch_one(
-                "SELECT isim FROM ERP.wp_mesaj_hesaplar "
-                "WHERE instance_id = %s LIMIT 1",
-                (instance_id,),
+                "SELECT isim FROM ERP.wp_mesaj_hesaplar WHERE number = %s LIMIT 1",
+                (phone,),
             )
-            if row and row.get("isim"):
-                return row["isim"]
         except Exception:
-            logger.warning(
-                "wp_mesaj_hesaplar sorgu hatası (instance): %s", instance_id,
-            )
+            logger.warning("wp_mesaj_hesaplar sorgu hatası (number): %s", phone)
+            continue
+
+        if row and row.get("isim"):
+            return row["isim"]
 
     return None
 
@@ -128,6 +105,7 @@ class WebhookKey(BaseModel):
     fromMe: bool = False  # noqa: N815
     id: str | None = None
     participant: str | None = None  # noqa: N815
+    participantAlt: str | None = None  # noqa: N815
 
 
 class WebhookData(BaseModel):
@@ -355,17 +333,27 @@ async def receive_evolution_webhook(
     # Mesaj ID'si: Evolution key.id yoksa timestamp+remoteJid'den deterministik üret
     source_id = payload.data.key.id or f"{remote_jid}:{payload.data.messageTimestamp}"
 
-    # Gönderen adı: önce participant JID'den dene, olmazsa instance_id ile eşle
-    # participant = mesajı yazan kişinin bireysel JID'si (grup mesajlarında)
-    # instance = Evolution instance UUID'si (fromMe mesajlarda participant boş olur)
+    # Evolution sürümüne göre grup göndereni participant, participantAlt veya
+    # root sender alanında gelir. payload.instance merkezi dinleyici instance'ıdır.
     sender_name = _lookup_sender_name(
-        payload.data.key.participant, payload.instance,
+        payload.data.key.participant,
+        payload.data.key.participantAlt,
+        payload.sender,
+        remote_jid,
     )
+    if not sender_name:
+        logger.warning(
+            "Gönderen eşleşemedi: source_id=%s remoteJid=%s participant=%s sender=%s",
+            source_id,
+            remote_jid,
+            payload.data.key.participant,
+            payload.sender,
+        )
 
-    # Idempotent insert (instance_id'yi de kaydet)
+    # İnsan okunur gönderen değerini iki staging alanına da kaydet.
     staging_id, is_new = _staging_idempotent_insert(
         source_id, text, remote_jid,
-        sender_name=sender_name, instance_id=payload.instance,
+        sender_name=sender_name, instance_id=sender_name,
     )
     logger.info(
         "📨 Evolution mesajı staging'e yazıldı: staging_id=%d source_id=%s remoteJid=%s "

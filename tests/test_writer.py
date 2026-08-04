@@ -5,6 +5,7 @@ Kur dönüşümü + USD standardı testleri. DB ve HTTP çağrıları mock'lanı
 
 from unittest.mock import patch
 
+from mysql.connector import Error as MySQLError
 import pytest
 
 from src.erp import writer
@@ -212,8 +213,9 @@ class TestWriteToErpFiyatAlmaUsd:
         captured = {}
 
         def fake_execute(sql, params):
-            captured["sql"] = sql
-            captured["params"] = params
+            if "INSERT INTO ERP.fiyat_alma (" in sql:
+                captured["sql"] = sql
+                captured["params"] = params
             return 12345
 
         return captured, fake_execute
@@ -318,6 +320,109 @@ class TestWriteToErpFiyatAlmaUsd:
             writer.write_to_erp_fiyat_alma(extracted, match_results, 1)
 
         mock_kur.assert_not_called()
+
+    def test_sender_isim_writes_to_both_erp_sender_fields(self):
+        """Staging'deki insan okunur isim iki ERP gönderici alanına yazılır."""
+        extracted = self._make_extracted()
+        match_results = {
+            "tedarikci": self._match(1, entity_type=EntityType.TEDARIKCI),
+            "hammadde": self._match(2, entity_type=EntityType.HAMMADDE),
+        }
+        captured, fake = self._capture_insert_tuple()
+
+        with patch.object(writer, "_fetch_kur", return_value=(47.0, 54.0)), \
+             patch.object(writer, "_get_next_fid", return_value=99999), \
+             patch.object(writer, "_get_erp_firma_id", return_value="1"), \
+             patch.object(
+                 writer,
+                 "fetch_one",
+                 return_value={"sender_name": "SATIŞ OĞUZHAN", "instance_id": "listener"},
+             ), \
+             patch.object(writer, "execute_insert", side_effect=fake):
+            writer.write_to_erp_fiyat_alma(extracted, match_results, 1)
+
+        params = captured["params"]
+        assert params[19:21] == ("SATIŞ OĞUZHAN", "SATIŞ OĞUZHAN")
+
+
+class TestFiyatAlmaGonderim:
+    """Fiyat kaydı oluşturulunca gönderim kuyruğuna eklenmesini test eder."""
+
+    def _extracted(self) -> HammaddeMesaji:
+        return HammaddeMesaji(
+            durum=DurumTipi.ALINMADI,
+            fiyat=1.50,
+            para_birimi=ParaBirimi.USD,
+            birim="kg",
+        )
+
+    def _match_results(self):
+        from src.matching.models import MatchAction, MatchResult
+
+        def match(entity_id: int, entity_type: EntityType) -> MatchResult:
+            return MatchResult(
+                entity_type=entity_type,
+                extracted_text="x",
+                extracted_text_normalized="x",
+                action=MatchAction.AUTO_ACCEPT,
+                confidence=1.0,
+                matched_entity_id=entity_id,
+                matched_entity_name="Test",
+            )
+
+        return {
+            "tedarikci": match(11, EntityType.TEDARIKCI),
+            "hammadde": match(22, EntityType.HAMMADDE),
+        }
+
+    def test_successful_price_write_enqueues_pending_delivery(self):
+        """Fiyat insert'inden sonra fid ve hammadde ile kuyruk kaydı yazılır."""
+        inserts = []
+
+        def capture_insert(sql, params):
+            inserts.append((sql, params))
+            return 1
+
+        with patch.object(writer, "_fetch_kur", return_value=(47.0, 54.0)), \
+             patch.object(writer, "_get_next_fid", return_value=99999), \
+             patch.object(writer, "_get_erp_firma_id", return_value="1"), \
+             patch.object(writer, "execute_insert", side_effect=capture_insert):
+            writer.write_to_erp_fiyat_alma(self._extracted(), self._match_results(), 1)
+
+        queue_sql, queue_params = inserts[1]
+        assert "INSERT INTO ERP.fiyat_alma_gonderim" in queue_sql
+        assert queue_params == (99999, 22, 0)
+
+    def test_price_write_failure_does_not_enqueue_delivery(self):
+        """Fiyat insert'i hata verirse gönderim insert'i denenmez."""
+        with patch.object(writer, "_fetch_kur", return_value=(47.0, 54.0)), \
+             patch.object(writer, "_get_next_fid", return_value=99999), \
+             patch.object(writer, "_get_erp_firma_id", return_value="1"), \
+             patch.object(writer, "execute_insert", side_effect=MySQLError("fiyat yazılamadı")) as insert:
+            with pytest.raises(MySQLError):
+                writer.write_to_erp_fiyat_alma(
+                    self._extracted(), self._match_results(), 1,
+                )
+
+        assert insert.call_count == 1
+
+    def test_delivery_failure_preserves_price_write(self, caplog):
+        """Kuyruk hatası fiyat yazımını geri almaz ve uyarı loglar."""
+        with patch.object(writer, "_fetch_kur", return_value=(47.0, 54.0)), \
+             patch.object(writer, "_get_next_fid", return_value=99999), \
+             patch.object(writer, "_get_erp_firma_id", return_value="1"), \
+             patch.object(
+                 writer,
+                 "execute_insert",
+                 side_effect=[1, MySQLError("kuyruk yazılamadı")],
+             ) as insert:
+            fid, _ = writer.write_to_erp_fiyat_alma(
+                self._extracted(), self._match_results(), 1,
+            )
+
+        assert fid == 99999
+        assert insert.call_count == 2
+        assert "Fiyat gönderim kuyruğuna yazılamadı" in caplog.text
 
 
 class TestStokGirisi:
