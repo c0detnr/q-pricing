@@ -127,8 +127,10 @@ Aşağıdaki WhatsApp mesajını, verilen JSON şemasına göre ayrıştır.
 KURALLAR:
 - Şablon "checkbox" alanları içerir: "Alındı:" ve "Alınmadı:" alanlarından
   hangisinin karşısında "x" varsa durum odur. İkisi de boşsa durum "belirsiz".
-- "Usd kg", "Euro kg", "TL kg" alanlarından hangisinde "x" varsa,
-  "Fiyat" alanı o para birimindedir.
+- "Usd kg", "Euro kg", "TL kg" (veya "Usd lt", "Euro lt", "TL lt" gibi)
+  alanlarından hangisinde "x" varsa, "Fiyat" alanı o para birimindedir.
+  Bu satırdaki birim (kg/lt/adet/m3) aynı zamanda ürünün miktar birimidir;
+  "birim" alanına yaz.
 - Emin olmadığın veya şablonda olmayan alanları null bırak, ASLA veri uydurma.
 - Ondalık sayılarda virgülü nokta olarak yorumla (1,88 -> 1.88).
 - Sadece geçerli JSON döndür, başka hiçbir açıklama ekleme.
@@ -143,7 +145,7 @@ JSON ŞEMASI:
   "mensei": string | null,
   "fiyat": float | null,
   "para_birimi": "USD" | "EUR" | "TRY" | null,
-  "birim": "kg",
+  "birim": "kg" | "lt" | "adet" | "m3" | null,  // Usd/Euro/TL kg/lt/adet/m3 satırındaki birim; yoksa null
   "kdv_haric": true,
   "ambalaj_raw": string | null,
   "ambalaj_kg": float | null,

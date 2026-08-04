@@ -125,7 +125,7 @@ Akış:
 - `amkg`: ambalaj_kg string
 - `tedarikci_isim` / `urun_isim`: matched entity name
 - `to_mus`: alici_firma_raw
-- `user`: ERP.users'dan emirix (user_id=71)
+- `user`: `ERP_AI_USER_ID = 100` (ERP.users.nick='ai', isim='AI') — tüm insert'ler daima bu kullanıcı adına yazılır
 
 ### Kur API
 - URL: `http://192.168.1.66/erp/cron/apiKur`
@@ -166,6 +166,7 @@ Akış:
   - `_is_schema_validation_error`: network/parse hatasını re-prompt'tan ayırır
   - 15 yeni unit test (fence, escape, re-prompt akışı)
 - [x] ERP `ESKİ` / `İPTAL` ile başlayan entity kayıtları eşleştirme dışına çıkarıldı (`matching/normalizer.py:is_excluded_entity_name` + `db_loader.get_entities` + `matcher._fuzzy_candidates` + alias post-check). 12 yeni matching testi (kelime sınırı, db filtresi, fuzzy filtresi, alias reddi).
+- [x] Entity alias kalıcı önbelleği tamamlandı: AUTO_ACCEPT sonuçları `pipeline._save_match_result` içinde `entity_aliases`'a yazılır; review onayı `web.app.resolve_review` approve branch'inde yine `save_alias` çağırır. Yeni mesaj aynı (normalize eşdeğer) metinle geldiğinde `check_alias_exact_match` anında AUTO_ACCEPT döner, fuzzy/LLM atlanır, review kuyruğuna düşmez. `save_alias` hata toleranslı: DB hatası pipeline'ı çökertmez. 8 yeni test (`tests/test_review_persistence.py`), full suite 227 yeşil.
 
 ## Aktif Görevler / Bilinen Sorunlar
 - [ ] Pipeline'daki NOT NULL ERP kolonları (`kayit_tarihi`, `marka`, `mensei`, vs.) çözüldü — writer default değerler atar
@@ -214,6 +215,21 @@ Bu komut `POST /webhook/set/{instance}` çağrısı yapar; 4 event (`MESSAGES_UP
 ### Ön filtre korunur
 Mesaj içeriği pipeline'a gelince mevcut `src/ingestion/prefilter.py` (keyword + checkbox) çalışır; uyumsuz mesajlar `ignored` yapılır.
 
+### WhatsApp Reply (quoted message)
+Evolution API v2 uzerinden kaynak WhatsApp mesajina gercek quoted reply atilir.
+`POST {EVOLUTION_URL}/message/sendText/{instance}` body:
+`{"number": "<remoteJid>", "text": "...", "quoted": {"key": {"id": "<message_id>"}, "message": {"conversation": "<raw_text>"}}}`.
+`staging_messages.source_remote_jid`, gercek `source_message_id` ve `raw_text`
+staging_rows kolonunda saklanir; sentetik `remoteJid:timestamp` ID ile reply
+calistirilmaz, gercek ID veya raw_text yoksa `quoted` set edilmez (sade normal
+mesaj). Bildirim noktalari:
+- `_run_pipeline` (webhook → auto insert)
+- `src.web.app.resolve_review` (review onayi → ERP insert)
+- `src.web.api.resolve_review_api` (API review onayi → ERP insert)
+Public helper: `src.ingestion.evolution.reply_to_staging_message(staging_id,
+text)` ve CLI: `python -m src.ingestion.whatsapp_reply <staging_id> "<text>"`.
+Agent skill: `.agents/skills/whatsapp-reply/SKILL.md`.
+
 ## Oturum Sonu AGENTS.md Güncelleme Promptu
 
 Kullanıcı bu promptu çalıştırdığında, sohbet boyunca gerçekleştirilen tüm güncellemeleri, alınan kararları, kod değişikliklerini ve mimari kuralları analiz et.
@@ -236,6 +252,40 @@ Güncelleme sırasında şu filtreleri uygula:
 - Aktif görevlerde her madde için mümkünse bir sonraki somut adımı belirt.
 
 Çıktı istendiğinde, doğrudan `AGENTS.md` dosyasına yapıştırılabilecek temiz bir Markdown bloğu ver. Kullanıcı özellikle dosyayı güncellemeni isterse, yalnızca çıktı üretmek yerine mevcut `AGENTS.md` dosyasını doğrudan düzenle.
+
+## API Dokümantasyonu
+
+Tüm backend işlemleri `/api/v1/` altında programatik erişime açıktır.
+Detaylı dokümantasyon: `docs/api-docs.md`
+
+**Kural:** Yeni bir backend işlemi ekleyen her değişiklikte:
+1. `src/web/api.py`'ye endpoint ekle (APIRouter, prefix=/api/v1)
+2. `docs/api-docs.md`'yi güncelle (endpoint tablosu + detay + JSON örnekleri)
+3. Mevcut endpoint değişirse dokümantasyonu da güncelle
+
+Mevcut endpoint'ler (18 adet):
+
+| Metot | Path | Açıklama |
+|---|---|---|
+| GET | `/api/v1/health` | Sistem sağlık kontrolü |
+| GET | `/api/v1/messages` | Staging mesajlarını listele |
+| GET | `/api/v1/messages/{id}` | Tek staging mesajı |
+| POST | `/api/v1/messages` | Mesaj ekle + pipeline tetikle |
+| POST | `/api/v1/pipeline/run` | Bekleyen mesajları işle |
+| GET | `/api/v1/pipeline/status/{id}` | Pipeline durum sorgula |
+| POST | `/api/v1/extract` | LLM ile mesaj parse et |
+| GET | `/api/v1/entities/search` | ERP'de entity ara |
+| POST | `/api/v1/match` | Entity eşleştirme yap |
+| GET | `/api/v1/review` | Onay kuyruğunu listele |
+| POST | `/api/v1/review/{id}/resolve` | Review kaydını çözümle |
+| GET | `/api/v1/aliases` | Alias tablosunu listele |
+| POST | `/api/v1/aliases` | Yeni alias ekle |
+| POST | `/api/v1/erp/write` | Staging mesajını ERP'ye yaz |
+| GET | `/api/v1/fiyat-kayitlari` | Local fiyat kayıtlarını listele |
+| GET | `/api/v1/memory/search` | Bellekte ara |
+| GET | `/api/v1/memory` | Belleği listele |
+
+Swagger UI: `http://<host>:8000/docs` (FastAPI otomatik)
 
 ## Yapılmaması Gerekenler
 - API key kodda değil, sadece `.env`'de.

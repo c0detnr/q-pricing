@@ -259,7 +259,7 @@ class TestWriteToErpFiyatAlmaUsd:
         params = captured["params"]
         assert params[8] == 200.0  # orj_fiyat (ham TL)
         assert params[9] == pytest.approx(4.2553, rel=1e-3)  # USD
-        assert params[10] == "usd"
+        assert params[10] == "tl"
         assert params[-2] == 54.0
         assert params[-1] == 47.0
 
@@ -281,7 +281,7 @@ class TestWriteToErpFiyatAlmaUsd:
         params = captured["params"]
         assert params[8] == 1.0  # orj_fiyat (ham EUR)
         assert params[9] == pytest.approx(1.1489, rel=1e-3)  # USD (1 EUR * 54/47)
-        assert params[10] == "usd"
+        assert params[10] == "euro"
 
     def test_kur_zero_falls_back(self):
         """Kur=0 senaryosu: fiyat_usd = fiyat (ham)."""

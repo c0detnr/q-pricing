@@ -25,6 +25,11 @@ _kur_cache: dict[str, tuple[float, float, datetime.datetime]] = {}
 KUR_CACHE_TTL = datetime.timedelta(hours=1)
 KUR_API_URL = "http://192.168.1.66/erp/cron/apiKur"
 
+# ERP'ye yazılan tüm insert'lerde kullanılacak user_id.
+# ERP.users.nick='ai', isim='AI' olan bot kullanıcısı.
+# Insert'ler daima bu kullanıcı adına yapılır (operatör bağımsız).
+ERP_AI_USER_ID = 100
+
 
 # Module-level cache: normalize(firma_isim|unvan) -> firma_isim_id.
 # _get_erp_firma_id her mesaj için çağrılır; tek seferde tüm tabloyu çekip
@@ -63,8 +68,8 @@ def write_to_erp(
     extracted: HammaddeMesaji,
     match_results: dict[str, MatchResult],
     staging_message_id: int,
-) -> int | None:
-    """Onaylanmış kaydı fiyat_kayitlari tablosuna yaz.
+) -> tuple[int | None, int | None]:
+    """Onaylanmış kaydı fiyat_kayitlari + ERP.fiyat_alma'ya yaz.
 
     Tüm DB işlemleri tek bir transaction içinde yapılır (connection.py'deki
     context manager otomatik commit/rollback yapar).
@@ -75,7 +80,8 @@ def write_to_erp(
         staging_message_id: staging_messages tablosundaki kayıt ID'si
 
     Returns:
-        fiyat_kayitlari'na eklenen kaydın ID'si, hata durumunda None
+        (local_id, erp_fid) — fiyat_kayitlari'na eklenen ID ve ERP.fiyat_alma.fid.
+        Hata durumunda (None, None).
 
     Raises:
         ValueError: Zorunlu alanlar eksikse
@@ -146,7 +152,7 @@ def write_to_erp(
         )
 
         # 2) ERP.fiyat_alma tablosuna da yaz
-        write_to_erp_fiyat_alma(extracted, match_results, staging_message_id)
+        erp_fid = write_to_erp_fiyat_alma(extracted, match_results, staging_message_id)
 
         # staging_messages kaydını güncelle
         execute_update(
@@ -155,10 +161,11 @@ def write_to_erp(
         )
 
         logger.info(
-            "ERP'ye yazıldı: staging_id=%d local_id=%d tedarikci_id=%d hammadde_id=%d",
-            staging_message_id, local_id, tedarikci_id, hammadde_id,
+            "ERP'ye yazıldı: staging_id=%d local_id=%d erp_fid=%s "
+            "tedarikci_id=%d hammadde_id=%d",
+            staging_message_id, local_id, erp_fid, tedarikci_id, hammadde_id,
         )
-        return local_id
+        return local_id, erp_fid
 
     except Exception:
         logger.exception(
@@ -168,7 +175,7 @@ def write_to_erp(
             "UPDATE staging_messages SET status = 'failed' WHERE id = %s",
             (staging_message_id,),
         )
-        return None
+        return None, None
 
 
 def _load_firma_isimleri_cache() -> dict[str, int]:
@@ -231,6 +238,16 @@ def _get_erp_firma_id(alici_firma_raw: str | None) -> str:
     if firma_id is not None:
         return str(firma_id)
 
+    # Normalize edilmiş kısmi eşleşme (contains):
+    # Örn: "LÜX" -> normalize("lux") -> "luxpazarlamaihracatithalatas" içinde geçer
+    for key, fid in firma_map.items():
+        if normalized_input in key:
+            logger.info(
+                "ERP.firma_isimleri kısmi eşleşme: %r -> %r (firma_id=%d)",
+                normalized_input, key, fid,
+            )
+            return str(fid)
+
     logger.warning(
         "ERP.firma_isimleri eşleşmedi: alici_firma_raw=%r (normalized=%r) — "
         "varsayılan firma_id=%s kullanılıyor",
@@ -248,11 +265,11 @@ def _get_next_fid() -> int:
 
 
 def _lookup_user_id() -> int:
-    """ERP.users'ta 'emir' nick'li kullanıcıyı bul, yoksa 71 (Emir Tanır) döndür."""
-    row = fetch_one("SELECT user_id FROM ERP.users WHERE nick = 'emirix' LIMIT 1")
+    """ERP.users'ta 'ai' nick'li kullanıcıyı bul, yoksa ERP_AI_USER_ID döndür."""
+    row = fetch_one("SELECT user_id FROM ERP.users WHERE nick = 'ai' LIMIT 1")
     if row:
         return row["user_id"]
-    return 71  # Emir Tanır - varsayılan
+    return ERP_AI_USER_ID  # AI (bot) kullanıcısı - varsayılan
 
 
 def _fetch_kur() -> tuple[float, float]:
@@ -318,8 +335,12 @@ def write_to_erp_fiyat_alma(
     extracted: HammaddeMesaji,
     match_results: dict[str, MatchResult],
     staging_message_id: int,
-) -> None:
-    """ERP.fiyat_alma tablosuna INSERT yap."""
+) -> int:
+    """ERP.fiyat_alma tablosuna INSERT yap.
+
+    Returns:
+        Eklenen satırın fid değeri (next_fid). Hata olursa raise eder.
+    """
     tedarikci_result = match_results.get("tedarikci")
     hammadde_result = match_results.get("hammadde")
     ambalaj_result = match_results.get("ambalaj")
@@ -334,7 +355,7 @@ def write_to_erp_fiyat_alma(
     erp_ambalaj_id = ambalaj_result.matched_entity_id if ambalaj_result else None
 
     next_fid = _get_next_fid()
-    user_id = 84
+    user_id = ERP_AI_USER_ID
     hangi_firma = _get_erp_firma_id(extracted.alici_firma_raw)
 
     # Vade: fiyat_gecerlilik_gun sayısal ise string'e çevir
@@ -351,6 +372,10 @@ def write_to_erp_fiyat_alma(
     para_birimi_raw = (
         extracted.para_birimi.value if extracted.para_birimi else None
     )
+
+    # ERP.fiyat_alma.para_birimi: form "usd"|"euro"|"tl" bekler
+    _PARA_BIRIMI_MAP = {"USD": "usd", "EUR": "euro", "TRY": "tl"}
+    erp_para_birimi = _PARA_BIRIMI_MAP.get(para_birimi_raw) if para_birimi_raw else ""
 
     if extracted.fiyat is not None:
         usd_kur, eur_kur = _fetch_kur()
@@ -380,6 +405,7 @@ def write_to_erp_fiyat_alma(
             hammadde, marka, mensei,
             orj_fiyat, fiyat, para_birimi, birim, vade, kdv_oran, kdv_status,
             ambalaj_id, ambalaj_status,
+            satin_alindi,
             aciklama, user, hangi_firma, kim_icin,
             amkg, tedarikci_isim, to_mus, urun_isim,
             eur_kur, usd_kur
@@ -388,7 +414,7 @@ def write_to_erp_fiyat_alma(
             %s, %s, %s,
             %s, %s, %s, %s, %s, %s, %s,
             %s, %s,
-            %s, %s, %s, %s,
+            %s, %s, %s, %s, %s,
             %s, %s, %s, %s,
             %s, %s
         )""",
@@ -403,13 +429,14 @@ def write_to_erp_fiyat_alma(
             extracted.mensei or "",
             extracted.fiyat,          # orj_fiyat: mesajdaki ham fiyat
             fiyat_usd,                # fiyat: daima USD
-            "usd",                    # para_birimi: her zaman usd
+            erp_para_birimi,          # para_birimi: mesajdaki orijinal para birimi
             extracted.birim or "kg",
             vade_str,
             20,                 # kdv_oran
             "hariç",            # kdv_status
             erp_ambalaj_id,
             "1" if erp_ambalaj_id else "0",
+            "1" if extracted.durum.value == "alindi" else "0",
             "WhatsApp mesajından aktarıldı (kaynak: q-pricing)",
             user_id,
             hangi_firma,
@@ -425,7 +452,8 @@ def write_to_erp_fiyat_alma(
 
     logger.info(
         "ERP.fiyat_alma'ya yazıldı: fid=%d tedarikci_tid=%d hammadde=%d "
-        "fiyat_orj=%s fiyat_usd=%s para=%s",
+        "fiyat_orj=%s fiyat_usd=%s para=%s erp_para=%s",
         next_fid, erp_tedarikci_tid, erp_hammadde_id,
-        extracted.fiyat, fiyat_usd, para_birimi_raw,
+        extracted.fiyat, fiyat_usd, para_birimi_raw, erp_para_birimi,
     )
+    return next_fid
