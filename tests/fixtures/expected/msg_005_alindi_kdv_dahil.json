@@ -15,5 +15,7 @@
   "odeme_sekli": "30 gün vade",
   "fiyat_gecerlilik_gun": 5,
   "musteri_adi_raw": "Mega Kimya - Kocaeli şubesi",
-  "belirsiz_alanlar": []
+  "belirsiz_alanlar": [],
+  "alinan_miktar": null,
+  "alinan_adet": null
 }

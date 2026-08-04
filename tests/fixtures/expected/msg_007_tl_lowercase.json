@@ -5,7 +5,7 @@
   "urun_raw": "Formaldehit %37",
   "marka": null,
   "mensei": "Yerli",
-  "fiyat": 21.50,
+  "fiyat": 21.5,
   "para_birimi": "TRY",
   "birim": "kg",
   "kdv_haric": true,
@@ -15,5 +15,7 @@
   "odeme_sekli": "kk",
   "fiyat_gecerlilik_gun": 1,
   "musteri_adi_raw": "Rex Kimya",
-  "belirsiz_alanlar": []
+  "belirsiz_alanlar": [],
+  "alinan_miktar": null,
+  "alinan_adet": null
 }

@@ -5,7 +5,7 @@
   "urun_raw": "Bilinmiyor",
   "marka": null,
   "mensei": null,
-  "fiyat": 3.40,
+  "fiyat": 3.4,
   "para_birimi": null,
   "birim": "kg",
   "kdv_haric": true,
@@ -15,5 +15,17 @@
   "odeme_sekli": "?",
   "fiyat_gecerlilik_gun": null,
   "musteri_adi_raw": "?",
-  "belirsiz_alanlar": ["durum", "tedarikci_firma_raw", "mensei", "para_birimi", "teslim_yeri", "odeme_sekli", "fiyat_gecerlilik_gun", "musteri_adi_raw", "kdv_haric"]
+  "belirsiz_alanlar": [
+    "durum",
+    "tedarikci_firma_raw",
+    "mensei",
+    "para_birimi",
+    "teslim_yeri",
+    "odeme_sekli",
+    "fiyat_gecerlilik_gun",
+    "musteri_adi_raw",
+    "kdv_haric"
+  ],
+  "alinan_miktar": null,
+  "alinan_adet": null
 }

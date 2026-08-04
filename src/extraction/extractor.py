@@ -131,6 +131,10 @@ KURALLAR:
   alanlarından hangisinde "x" varsa, "Fiyat" alanı o para birimindedir.
   Bu satırdaki birim (kg/lt/adet/m3) aynı zamanda ürünün miktar birimidir;
   "birim" alanına yaz.
+- "Alındı: x" işaretliyse "Alınan Miktar" değerini alinan_miktar, "Alınan Adet"
+  değerini alinan_adet alanına yaz. "Alınmadı: x" veya ikisi de boşsa bu alanları null bırak.
+- Örnek: "Alınan Miktar: 165" -> 165.0; "Alınan Adet: 4" -> 4.
+  Emin değilsen null bırak, ASLA veri uydurma.
 - Emin olmadığın veya şablonda olmayan alanları null bırak, ASLA veri uydurma.
 - Ondalık sayılarda virgülü nokta olarak yorumla (1,88 -> 1.88).
 - Sadece geçerli JSON döndür, başka hiçbir açıklama ekleme.
@@ -149,6 +153,8 @@ JSON ŞEMASI:
   "kdv_haric": true,
   "ambalaj_raw": string | null,
   "ambalaj_kg": float | null,
+  "alinan_miktar": float | null,
+  "alinan_adet": int | null,
   "teslim_yeri": string | null,
   "odeme_sekli": string | null,
   "fiyat_gecerlilik_gun": int | null,

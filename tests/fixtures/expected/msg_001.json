@@ -15,5 +15,7 @@
   "odeme_sekli": "kk",
   "fiyat_gecerlilik_gun": 1,
   "musteri_adi_raw": "asos tarim",
-  "belirsiz_alanlar": []
+  "belirsiz_alanlar": [],
+  "alinan_miktar": null,
+  "alinan_adet": null
 }

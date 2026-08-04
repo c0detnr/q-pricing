@@ -35,6 +35,8 @@ class HammaddeMesaji(BaseModel):
     kdv_haric: bool = True
     ambalaj_raw: Optional[str] = None
     ambalaj_kg: Optional[float] = None
+    alinan_miktar: Optional[float] = None  # ambalaj başına alınan miktar
+    alinan_adet: Optional[int] = None      # alınan ambalaj adedi
     teslim_yeri: Optional[str] = None
     odeme_sekli: Optional[str] = None
     fiyat_gecerlilik_gun: Optional[int] = None

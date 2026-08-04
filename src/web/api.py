@@ -551,6 +551,8 @@ async def resolve_review_api(
                     kdv_haric=extracted_dict.get("kdv_haric", True),
                     ambalaj_raw=extracted_dict.get("ambalaj_raw"),
                     ambalaj_kg=extracted_dict.get("ambalaj_kg"),
+                    alinan_miktar=extracted_dict.get("alinan_miktar"),
+                    alinan_adet=extracted_dict.get("alinan_adet"),
                     teslim_yeri=extracted_dict.get("teslim_yeri"),
                     odeme_sekli=extracted_dict.get("odeme_sekli"),
                     fiyat_gecerlilik_gun=extracted_dict.get("fiyat_gecerlilik_gun"),
@@ -581,15 +583,21 @@ async def resolve_review_api(
                             matched_entity_name=mr.get("matched_entity_name"),
                         )
 
-                erp_fid = write_to_erp_fiyat_alma(extracted, match_results, staging_id)
+                erp_fid, stok_atlandi = write_to_erp_fiyat_alma(
+                    extracted, match_results, staging_id,
+                )
                 execute_update(
                     "UPDATE staging_messages SET status = 'inserted' WHERE id = %s",
                     (staging_id,),
                 )
+                warning_suffix = (
+                    "  ⛔ Miktar verisi olmadığı için giriş yapılamadı"
+                    if stok_atlandi else ""
+                )
                 reply_text = (
-                    f"✅ Onaylandı ve eklendi  id:#{erp_fid}"
+                    f"✅ Onaylandı ve eklendi  id:#{erp_fid}{warning_suffix}"
                     if erp_fid is not None
-                    else f"✅ Onaylandı ve eklendi  id:#{staging_id}"
+                    else f"✅ Onaylandı ve eklendi  id:#{staging_id}{warning_suffix}"
                 )
                 reply_to_staging_message(staging_id, reply_text)
                 erp_written = True
@@ -762,8 +770,15 @@ async def write_to_erp_api(staging_id: int = Form(...)):
                     matched_entity_name=mr.get("matched_entity_name"),
                 )
 
-        local_id, erp_fid = write_to_erp(extracted, match_results, staging_id)
-        return {"status": "ok", "erp_record_id": local_id, "erp_fid": erp_fid}
+        local_id, erp_fid, stok_atlandi = write_to_erp(
+            extracted, match_results, staging_id,
+        )
+        return {
+            "status": "ok",
+            "erp_record_id": local_id,
+            "erp_fid": erp_fid,
+            "stok_atlandi": stok_atlandi,
+        }
 
     except Exception as exc:
         logger.exception("Manuel ERP yazma hatası: staging_id=%d", staging_id)

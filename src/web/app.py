@@ -393,6 +393,8 @@ async def resolve_review(
                     kdv_haric=extracted_dict.get("kdv_haric", True),
                     ambalaj_raw=extracted_dict.get("ambalaj_raw"),
                     ambalaj_kg=extracted_dict.get("ambalaj_kg"),
+                    alinan_miktar=extracted_dict.get("alinan_miktar"),
+                    alinan_adet=extracted_dict.get("alinan_adet"),
                     teslim_yeri=extracted_dict.get("teslim_yeri"),
                     odeme_sekli=extracted_dict.get("odeme_sekli"),
                     fiyat_gecerlilik_gun=extracted_dict.get("fiyat_gecerlilik_gun"),
@@ -426,7 +428,9 @@ async def resolve_review(
                         )
 
                 # ERP.fiyat_alma'ya yaz
-                erp_fid = write_to_erp_fiyat_alma(extracted, match_results, staging_id)
+                erp_fid, stok_atlandi = write_to_erp_fiyat_alma(
+                    extracted, match_results, staging_id,
+                )
                 logger.info(
                     "✅ Review onayı sonrası ERP.fiyat_alma'ya yazıldı: "
                     "staging_id=%d fid=%s",
@@ -438,10 +442,14 @@ async def resolve_review(
                     "UPDATE staging_messages SET status = 'inserted' WHERE id = %s",
                     (staging_id,),
                 )
+                warning_suffix = (
+                    "  ⛔ Miktar verisi olmadığı için giriş yapılamadı"
+                    if stok_atlandi else ""
+                )
                 reply_text = (
-                    f"✅ Onaylandı ve eklendi  id:#{erp_fid}"
+                    f"✅ Onaylandı ve eklendi  id:#{erp_fid}{warning_suffix}"
                     if erp_fid is not None
-                    else f"✅ Onaylandı ve eklendi  id:#{staging_id}"
+                    else f"✅ Onaylandı ve eklendi  id:#{staging_id}{warning_suffix}"
                 )
                 reply_to_staging_message(staging_id, reply_text)
 

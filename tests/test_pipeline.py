@@ -63,7 +63,7 @@ class TestErpWriter:
         write_to_erp_fiyat_alma(extracted, match_results, staging_message_id=1)
 
         sql, params = mock_insert.call_args.args
-        assert "al_sat_tarih, alinma_tarihi" in sql
+        assert "al_sat_tarih, alinma_tarih" in sql
         assert params[2] == 42  # Tedarikçi eşleşmesinden gelen ERP.tedarikciler.tid
         assert params[3] == datetime.date.today()
         assert params[4] == datetime.date.today()
@@ -116,9 +116,12 @@ class TestErpWriter:
             ),
         }
 
-        local_id, erp_fid = write_to_erp(extracted, match_results, staging_message_id=1)
+        local_id, erp_fid, stok_atlandi = write_to_erp(
+            extracted, match_results, staging_message_id=1,
+        )
 
         assert local_id == 100
+        assert stok_atlandi is False
         mock_update.assert_called_once_with(
             "UPDATE staging_messages SET status = 'inserted', erp_record_id = %s WHERE id = %s",
             (100, 1),
@@ -141,7 +144,7 @@ class TestErpWriter:
     @patch("src.erp.writer.execute_update")
     @patch("src.erp.writer.fetch_one")
     def test_write_db_error(self, mock_fetch_one, mock_update, mock_insert):
-        """DB hatası durumunda staging status 'failed' olmalı."""
+        """DB hatası durumunda write_to_erp exception fırlatır."""
         from src.erp.writer import write_to_erp
 
         mock_fetch_one.return_value = {"id": 42}
@@ -171,19 +174,24 @@ class TestErpWriter:
             ),
         }
 
-        out = write_to_erp(extracted, match_results, staging_message_id=1)
-
-        assert out == (None, None)
-        # Hata durumunda failed set edilmeli
-        mock_update.assert_called_once_with(
-            "UPDATE staging_messages SET status = 'failed' WHERE id = %s",
-            (1,),
-        )
+        with pytest.raises(Exception, match="DB bağlantı hatası"):
+            write_to_erp(extracted, match_results, staging_message_id=1)
 
 
-# =========================================================================
-# _get_erp_firma_id testleri — ERP.firma_isimleri tablosunu sorgular
-# =========================================================================
+def test_format_outcome_message_reports_skipped_stock():
+    """Fiyat kaydı başarılı olsa da eksik miktar stok uyarısı üretir."""
+    from src.pipeline import ProcessOutcome, _format_outcome_message
+
+    outcome = ProcessOutcome(
+        staging_id=42,
+        status="inserted",
+        erp_fid=20883,
+        stok_atlandi=True,
+    )
+
+    assert _format_outcome_message(outcome) == (
+        "✅ Eklendi  id:#20883  ⛔ Miktar verisi olmadığı için giriş yapılamadı"
+    )
 
 
 _FIRMA_ISIMLERI_SAMPLE = [

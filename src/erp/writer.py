@@ -9,7 +9,13 @@ import logging
 
 import httpx
 
-from src.db.connection import execute_insert, execute_update, fetch_all, fetch_one
+from src.db.connection import (
+    execute_insert,
+    execute_update,
+    fetch_all,
+    fetch_one,
+    get_connection,
+)
 from src.extraction.schema import HammaddeMesaji
 from src.matching.models import MatchResult
 from src.matching.normalizer import normalize
@@ -68,7 +74,7 @@ def write_to_erp(
     extracted: HammaddeMesaji,
     match_results: dict[str, MatchResult],
     staging_message_id: int,
-) -> tuple[int | None, int | None]:
+) -> tuple[int | None, int | None, bool]:
     """Onaylanmış kaydı fiyat_kayitlari + ERP.fiyat_alma'ya yaz.
 
     Tüm DB işlemleri tek bir transaction içinde yapılır (connection.py'deki
@@ -80,8 +86,8 @@ def write_to_erp(
         staging_message_id: staging_messages tablosundaki kayıt ID'si
 
     Returns:
-        (local_id, erp_fid) — fiyat_kayitlari'na eklenen ID ve ERP.fiyat_alma.fid.
-        Hata durumunda (None, None).
+        (local_id, erp_fid, stok_atlandi) — local ID, ERP fid ve stok atlama bilgisi.
+        Hata durumunda (None, None, False).
 
     Raises:
         ValueError: Zorunlu alanlar eksikse
@@ -100,81 +106,69 @@ def write_to_erp(
 
     ambalaj_result = match_results.get("ambalaj")
 
-    # ERP'ye yaz
-    try:
-        # 1) q-pricing'in kendi fiyat_kayitlari tablosuna yaz (mevcut)
-        # Lokal FK'lar q-pricing.tedarikciler/hammaddeler/ambalajlar tablolarına referans verir,
-        # bu yüzden matched_entity_name ile lokal ID'yi bul veya oluştur
-        local_tedarikci_id = _get_or_create_tedarikci(
-            tedarikci_result.matched_entity_name or tedarikci_result.extracted_text
-        )
-        local_hammadde_id = _get_or_create_hammadde(
-            hammadde_result.matched_entity_name or hammadde_result.extracted_text
-        )
-        local_ambalaj_id = _get_or_create_ambalaj(
-            ambalaj_result.matched_entity_name or ambalaj_result.extracted_text
-        ) if ambalaj_result else None
+    # ERP''ye yaz
+    local_tedarikci_id = _get_or_create_tedarikci(
+        tedarikci_result.matched_entity_name or tedarikci_result.extracted_text
+    )
+    local_hammadde_id = _get_or_create_hammadde(
+        hammadde_result.matched_entity_name or hammadde_result.extracted_text
+    )
+    local_ambalaj_id = _get_or_create_ambalaj(
+        ambalaj_result.matched_entity_name or ambalaj_result.extracted_text
+    ) if ambalaj_result else None
 
-        local_id = execute_insert(
-            """INSERT INTO fiyat_kayitlari
-               (tedarikci_id, hammadde_id, ambalaj_id,
-                fiyat, para_birimi, birim, durum,
-                mensei, marka, kdv_haric,
-                ambalaj_kg, teslim_yeri, odeme_sekli,
-                fiyat_gecerlilik_gun, alici_firma_raw, musteri_adi_raw,
-                kaynak_message_id)
-               VALUES (%s, %s, %s,
-                       %s, %s, %s, %s,
-                       %s, %s, %s,
-                       %s, %s, %s,
-                       %s, %s, %s,
-                       %s)""",
-            (
-                local_tedarikci_id,
-                local_hammadde_id,
-                local_ambalaj_id,
-                extracted.fiyat,
-                extracted.para_birimi.value if extracted.para_birimi else None,
-                extracted.birim,
-                extracted.durum.value,
-                extracted.mensei,
-                extracted.marka,
-                extracted.kdv_haric,
-                extracted.ambalaj_kg,
-                extracted.teslim_yeri,
-                extracted.odeme_sekli,
-                extracted.fiyat_gecerlilik_gun,
-                extracted.alici_firma_raw,
-                extracted.musteri_adi_raw,
-                str(staging_message_id),
-            ),
-        )
+    local_id = execute_insert(
+        """INSERT INTO fiyat_kayitlari
+           (tedarikci_id, hammadde_id, ambalaj_id,
+            fiyat, para_birimi, birim, durum,
+            mensei, marka, kdv_haric,
+            ambalaj_kg, teslim_yeri, odeme_sekli,
+            fiyat_gecerlilik_gun, alici_firma_raw, musteri_adi_raw,
+            kaynak_message_id)
+           VALUES (%s, %s, %s,
+                   %s, %s, %s, %s,
+                   %s, %s, %s,
+                   %s, %s, %s,
+                   %s, %s, %s,
+                   %s)""",
+        (
+            local_tedarikci_id,
+            local_hammadde_id,
+            local_ambalaj_id,
+            extracted.fiyat,
+            extracted.para_birimi.value if extracted.para_birimi else None,
+            extracted.birim,
+            extracted.durum.value,
+            extracted.mensei,
+            extracted.marka,
+            extracted.kdv_haric,
+            extracted.ambalaj_kg,
+            extracted.teslim_yeri,
+            extracted.odeme_sekli,
+            extracted.fiyat_gecerlilik_gun,
+            extracted.alici_firma_raw,
+            extracted.musteri_adi_raw,
+            str(staging_message_id),
+        ),
+    )
 
-        # 2) ERP.fiyat_alma tablosuna da yaz
-        erp_fid = write_to_erp_fiyat_alma(extracted, match_results, staging_message_id)
+    # 2) ERP.fiyat_alma tablosuna da yaz
+    erp_fid, stok_atlandi = write_to_erp_fiyat_alma(
+        extracted, match_results, staging_message_id,
+    )
 
-        # staging_messages kaydını güncelle
-        execute_update(
-            "UPDATE staging_messages SET status = 'inserted', erp_record_id = %s WHERE id = %s",
-            (local_id, staging_message_id),
-        )
+    # staging_messages kaydını güncelle
+    execute_update(
+        "UPDATE staging_messages SET status = 'inserted', erp_record_id = %s WHERE id = %s",
+        (local_id, staging_message_id),
+    )
 
-        logger.info(
-            "ERP'ye yazıldı: staging_id=%d local_id=%d erp_fid=%s "
-            "tedarikci_id=%d hammadde_id=%d",
-            staging_message_id, local_id, erp_fid, tedarikci_id, hammadde_id,
-        )
-        return local_id, erp_fid
-
-    except Exception:
-        logger.exception(
-            "ERP yazma hatası: staging_id=%d", staging_message_id,
-        )
-        execute_update(
-            "UPDATE staging_messages SET status = 'failed' WHERE id = %s",
-            (staging_message_id,),
-        )
-        return None, None
+    logger.info(
+        "ERP''ye yazıldı: staging_id=%d local_id=%d erp_fid=%s "
+        "tedarikci_id=%d hammadde_id=%d",
+        staging_message_id, local_id, erp_fid, tedarikci_id, hammadde_id,
+    )
+    return local_id, erp_fid, stok_atlandi
 
 
 def _load_firma_isimleri_cache() -> dict[str, int]:
@@ -330,18 +324,84 @@ def _convert_to_usd(
     return fiyat, usd_kur, eur_kur
 
 
-def write_to_erp_fiyat_alma(
+def _stok_girisi_yap(
+    urun_id: int,
+    ambalaj_id: int | None,
+    alinan_adet: int,
+    alinan_miktar: float,
+    birim: str,
+    tedarikci_id: int,
+    alinma_tarihi: datetime.date,
+    next_fid: int,
+) -> None:
+    """ERP stok ve ürün hareketlerini fiyat kaydıyla aynı transaction'da yazar."""
+    if ambalaj_id is not None:
+        execute_update(
+            "UPDATE ERP.ambalajlar SET stok = stok + %s, last_stok_update = NOW() "
+            "WHERE ambalaj_id = %s",
+            (alinan_adet, ambalaj_id),
+        )
+
+    kg = alinan_miktar * alinan_adet
+    if (birim or "").strip().lower() == "lt":
+        row = fetch_one(
+            "SELECT IF(yogunluk = '', 'NO', "
+            "ROUND(REPLACE(yogunluk, ',', '.') * %s, 2)) AS kg "
+            "FROM ERP.urunler WHERE urun_id = %s",
+            (kg, urun_id),
+        )
+        if row and row.get("kg") not in (None, "NO"):
+            kg = float(row["kg"])
+        else:
+            logger.warning(
+                "Yoğunluk bulunamadı, litre miktarı kg kabul edildi: urun_id=%d miktar=%s",
+                urun_id, kg,
+            )
+
+    mevcut = fetch_one(
+        "SELECT urun_id FROM ERP.stoklar WHERE urun_id = %s", (urun_id,),
+    )
+    if mevcut:
+        execute_update(
+            "UPDATE ERP.stoklar SET stok = stok + %s, muhtemel = muhtemel + %s, "
+            "imalat = imalat + %s WHERE urun_id = %s",
+            (kg, kg, kg, urun_id),
+        )
+    else:
+        execute_insert(
+            "INSERT INTO ERP.stoklar (urun_id, stok, muhtemel, imalat) "
+            "VALUES (%s, %s, %s, %s)",
+            (urun_id, kg, kg, kg),
+        )
+
+    execute_insert(
+        "INSERT INTO ERP.stoklar_har (tarih, source, fid, arti, urun_id, user) "
+        "VALUES (%s, 'irsaliye', %s, %s, %s, %s)",
+        (alinma_tarihi, next_fid, kg, urun_id, ERP_AI_USER_ID),
+    )
+    execute_insert(
+        "INSERT INTO ERP.urun_hareketler "
+        "(urun, tur, islem_tarih, ted, note, giris, user, fid) "
+        "VALUES (%s, 'ted', %s, %s, %s, %s, %s, %s)",
+        (
+            urun_id, alinma_tarihi, tedarikci_id, f"fid:{next_fid}", kg,
+            ERP_AI_USER_ID, next_fid,
+        ),
+    )
+
+
+def _write_to_erp_fiyat_alma(
     extracted: HammaddeMesaji,
     match_results: dict[str, MatchResult],
     staging_message_id: int,
-) -> int:
+) -> tuple[int, bool]:
     """ERP.fiyat_alma tablosuna INSERT yap.
 
     Gönderen adı staging_messages.sender_name'den alınır ve aciklama alanına
     eklenir (ör: "Gönderen: SATIŞ OĞUZHAN 5589").
 
     Returns:
-        Eklenen satırın fid değeri (next_fid). Hata olursa raise eder.
+        `(next_fid, stok_atlandi)`. Hata olursa raise eder.
     """
     tedarikci_result = match_results.get("tedarikci")
     hammadde_result = match_results.get("hammadde")
@@ -367,8 +427,24 @@ def write_to_erp_fiyat_alma(
     if extracted.odeme_sekli and extracted.odeme_sekli.strip().lower().startswith("peşin"):
         vade_str = "pesin"
 
-    # Ambalaj kg
-    ambalaj_kg_str = str(int(extracted.ambalaj_kg)) if extracted.ambalaj_kg else ""
+    # Alınan miktar/adet alanları
+    alinma_tarihi = datetime.date.today()
+    alinan_miktar = extracted.alinan_miktar
+    alinan_adet = extracted.alinan_adet
+    miktar_ok = (
+        alinan_miktar is not None and alinan_miktar > 0
+        and alinan_adet is not None and alinan_adet > 0
+    )
+    stok_atlandi = extracted.durum.value == "alindi" and not miktar_ok
+    alinan_miktar_num = float(alinan_miktar) if alinan_miktar is not None else 0.0
+    alinan_adet_num = int(alinan_adet) if alinan_adet is not None else 0
+    alinan_miktar_str = str(alinan_miktar) if alinan_miktar is not None else ""
+    alinan_adet_str = str(alinan_adet) if alinan_adet is not None else ""
+    amkg_str = (
+        str(alinan_miktar * alinan_adet)
+        if alinan_miktar is not None and alinan_adet is not None
+        else ""
+    )
 
     # Kur dönüşümü: fiyat daima USD olacak.
     para_birimi_raw = (
@@ -425,7 +501,8 @@ def write_to_erp_fiyat_alma(
             ambalaj_id, ambalaj_status,
             satin_alindi,
             aciklama, sender_name, instance_id, user, hangi_firma, kim_icin,
-            amkg, tedarikci_isim, to_mus, urun_isim,
+            min_ambalaj, alinan_miktar, alinan_adet, amkg,
+            tedarikci_isim, to_mus, urun_isim,
             eur_kur, usd_kur
         ) VALUES (
             %s, %s, %s, %s, %s,
@@ -434,6 +511,7 @@ def write_to_erp_fiyat_alma(
             %s, %s,
             %s, %s, %s, %s, %s, %s, %s,
             %s, %s, %s, %s,
+            %s, %s, %s,
             %s, %s
         )""",
         (
@@ -441,7 +519,7 @@ def write_to_erp_fiyat_alma(
             0,
             erp_tedarikci_tid,
             datetime.date.today(),  # al_sat_tarih
-            datetime.date.today(),  # alinma_tarihi: ERP liste tarih filtresi bunu kullanır
+            alinma_tarihi,
             erp_hammadde_id,
             extracted.marka or "",
             extracted.mensei or "",
@@ -461,7 +539,10 @@ def write_to_erp_fiyat_alma(
             user_id,
             hangi_firma,
             extracted.musteri_adi_raw or "",
-            ambalaj_kg_str or "",
+            alinan_miktar_num,  # min_ambalaj
+            alinan_miktar_num,
+            alinan_adet_num,
+            amkg_str,
             tedarikci_result.matched_entity_name or "",
             extracted.alici_firma_raw or "",
             hammadde_result.matched_entity_name or "",
@@ -470,10 +551,43 @@ def write_to_erp_fiyat_alma(
         ),
     )
 
+    if extracted.durum.value == "alindi":
+        if stok_atlandi:
+            logger.warning(
+                "Stok girişi atlandı — alinan_miktar veya alinan_adet eksik: "
+                "staging_id=%d miktar=%s adet=%s",
+                staging_message_id, alinan_miktar, alinan_adet,
+            )
+        else:
+            assert alinan_adet is not None
+            assert alinan_miktar is not None
+            _stok_girisi_yap(
+                urun_id=erp_hammadde_id,
+                ambalaj_id=erp_ambalaj_id,
+                alinan_adet=alinan_adet,
+                alinan_miktar=alinan_miktar,
+                birim=extracted.birim or "kg",
+                tedarikci_id=erp_tedarikci_tid,
+                alinma_tarihi=alinma_tarihi,
+                next_fid=next_fid,
+            )
+
     logger.info(
         "ERP.fiyat_alma'ya yazıldı: fid=%d tedarikci_tid=%d hammadde=%d "
         "fiyat_orj=%s fiyat_usd=%s para=%s erp_para=%s",
         next_fid, erp_tedarikci_tid, erp_hammadde_id,
         extracted.fiyat, fiyat_usd, para_birimi_raw, erp_para_birimi,
     )
-    return next_fid
+    return next_fid, stok_atlandi
+
+
+def write_to_erp_fiyat_alma(
+    extracted: HammaddeMesaji,
+    match_results: dict[str, MatchResult],
+    staging_message_id: int,
+) -> tuple[int, bool]:
+    """Fiyat ve olası stok girişini tek DB transaction'ında tamamlar."""
+    with get_connection():
+        return _write_to_erp_fiyat_alma(
+            extracted, match_results, staging_message_id,
+        )

@@ -5,7 +5,7 @@
   "urun_raw": "Sitrik Asit",
   "marka": null,
   "mensei": "İthal",
-  "fiyat": 2.10,
+  "fiyat": 2.1,
   "para_birimi": null,
   "birim": "kg",
   "kdv_haric": true,
@@ -15,5 +15,10 @@
   "odeme_sekli": "Peşin",
   "fiyat_gecerlilik_gun": 3,
   "musteri_adi_raw": "Test Kimya",
-  "belirsiz_alanlar": ["durum", "para_birimi"]
+  "belirsiz_alanlar": [
+    "durum",
+    "para_birimi"
+  ],
+  "alinan_miktar": null,
+  "alinan_adet": null
 }

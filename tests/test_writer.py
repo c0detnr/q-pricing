@@ -320,6 +320,37 @@ class TestWriteToErpFiyatAlmaUsd:
         mock_kur.assert_not_called()
 
 
+class TestStokGirisi:
+    """Satın alınan miktarın ERP stok yan etkileri."""
+
+    def test_kg_stok_insert_and_hareketler(self):
+        inserts = []
+        updates = []
+
+        with patch.object(writer, "fetch_one", return_value=None), \
+             patch.object(writer, "execute_insert", side_effect=lambda sql, params: inserts.append((sql, params)) or 1), \
+             patch.object(writer, "execute_update", side_effect=lambda sql, params: updates.append((sql, params)) or 1):
+            writer._stok_girisi_yap(2, 3, 4, 165.0, "kg", 7, writer.datetime.date(2026, 8, 4), 99)
+
+        assert updates[0][1] == (4, 3)
+        assert inserts[0][1] == (2, 660.0, 660.0, 660.0)
+        assert inserts[1][1][1:4] == (99, 660.0, 2)
+        assert inserts[2][1] == (2, writer.datetime.date(2026, 8, 4), 7, "fid:99", 660.0, 100, 99)
+
+    def test_lt_uses_density_result(self):
+        rows = iter([{"kg": 594.0}, {"urun_id": 2}])
+        inserts = []
+        updates = []
+
+        with patch.object(writer, "fetch_one", side_effect=lambda *args: next(rows)), \
+             patch.object(writer, "execute_insert", side_effect=lambda sql, params: inserts.append((sql, params)) or 1), \
+             patch.object(writer, "execute_update", side_effect=lambda sql, params: updates.append((sql, params)) or 1):
+            writer._stok_girisi_yap(2, None, 4, 165.0, "lt", 7, writer.datetime.date(2026, 8, 4), 99)
+
+        assert updates[0][1] == (594.0, 594.0, 594.0, 2)
+        assert inserts[0][1][2] == 594.0
+
+
 # ---------- Yardımcılar ----------
 
 def _mock_kur_response(usd: float, eur: float, status_code: int = 200):

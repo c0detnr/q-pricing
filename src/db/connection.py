@@ -7,6 +7,7 @@ yönetir. Tüm DB modülleri buradaki fonksiyonları kullanır.
 import logging
 from collections.abc import Generator
 from contextlib import contextmanager
+from contextvars import ContextVar
 from typing import Any
 
 import mysql.connector
@@ -17,6 +18,9 @@ from src.db.config import settings
 logger = logging.getLogger(__name__)
 
 _pool: MySQLConnectionPool | None = None
+_active_connection: ContextVar[Any | None] = ContextVar(
+    "active_mysql_connection", default=None,
+)
 
 
 def _get_pool() -> MySQLConnectionPool:
@@ -42,12 +46,18 @@ def _get_pool() -> MySQLConnectionPool:
 
 
 @contextmanager
-def get_connection() -> Generator[mysql.connector.MySQLConnection, None, None]:
+def get_connection() -> Generator[Any, None, None]:
     """Pool'dan bağlantı al, işlem bitince commit et ve geri ver.
 
     Hata durumunda rollback yapılır.
     """
+    active = _active_connection.get()
+    if active is not None:
+        yield active
+        return
+
     conn = _get_pool().get_connection()
+    token = _active_connection.set(conn)
     try:
         yield conn
         conn.commit()
@@ -55,6 +65,7 @@ def get_connection() -> Generator[mysql.connector.MySQLConnection, None, None]:
         conn.rollback()
         raise
     finally:
+        _active_connection.reset(token)
         conn.close()
 
 

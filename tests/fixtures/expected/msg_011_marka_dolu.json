@@ -15,5 +15,7 @@
   "odeme_sekli": "60 gün",
   "fiyat_gecerlilik_gun": 10,
   "musteri_adi_raw": "Lüx Kimya A.Ş.",
-  "belirsiz_alanlar": []
+  "belirsiz_alanlar": [],
+  "alinan_miktar": null,
+  "alinan_adet": null
 }

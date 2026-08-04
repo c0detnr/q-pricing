@@ -15,5 +15,7 @@
   "odeme_sekli": "45 gün vade",
   "fiyat_gecerlilik_gun": 15,
   "musteri_adi_raw": "Mega Kimya",
-  "belirsiz_alanlar": []
+  "belirsiz_alanlar": [],
+  "alinan_miktar": null,
+  "alinan_adet": null
 }

@@ -52,6 +52,7 @@ class ProcessOutcome:
     extracted: HammaddeMesaji | None = None
     match_results: dict[str, MatchResult] | None = None
     error: str | None = None
+    stok_atlandi: bool = False
 
 
 def _format_outcome_message(
@@ -72,11 +73,15 @@ def _format_outcome_message(
     status = outcome.status
 
     if outcome.status == "inserted":
+        suffix = (
+            "  ⛔ Miktar verisi olmadığı için giriş yapılamadı"
+            if outcome.stok_atlandi else ""
+        )
         if outcome.erp_fid is not None:
-            return f"✅ Eklendi  id:#{outcome.erp_fid}"
+            return f"✅ Eklendi  id:#{outcome.erp_fid}{suffix}"
         if outcome.erp_record_id is not None:
-            return f"✅ Eklendi  id:#{outcome.erp_record_id}"
-        return f"✅ Eklendi  id:#{sid}"
+            return f"✅ Eklendi  id:#{outcome.erp_record_id}{suffix}"
+        return f"✅ Eklendi  id:#{sid}{suffix}"
 
     if status == "review" and outcome.match_results:
         # En az bir alan düşük güvenli: hangi alan(lar) eksik listele
@@ -285,7 +290,8 @@ def _process_staging_record(row: dict[str, Any]) -> ProcessOutcome:
         _save_match_result(staging_id, match_results)
         logger.debug("Matching tamam: staging_id=%d", staging_id)
 
-        # Auto-accept mi?
+        # Auto-accept mi? Tüm entity türleri AUTO_ACCEPT olmalı.
+        # Ambalaj da zorunlu — ERP.fiyat_alma.ambalaj_id NOT NULL.
         all_auto = all(
             r.action == MatchAction.AUTO_ACCEPT
             for r in match_results.values()
@@ -302,20 +308,29 @@ def _process_staging_record(row: dict[str, Any]) -> ProcessOutcome:
             )
 
             if tedarikci_ok and hammadde_ok:
-                local_id, erp_fid = write_to_erp(extracted, match_results, staging_id)
-                if local_id:
-                    logger.info(
-                        "Otomatik kabul: staging_id=%d local_id=%d erp_fid=%s",
-                        staging_id, local_id, erp_fid,
-                    )
+                local_id, erp_fid, stok_atlandi = write_to_erp(
+                    extracted, match_results, staging_id,
+                )
+                if not local_id:
                     return ProcessOutcome(
                         staging_id=staging_id,
-                        status="inserted",
-                        erp_record_id=local_id,
-                        erp_fid=erp_fid,
-                        extracted=extracted,
-                        match_results=match_results,
+                        status="failed",
+                        error="write_to_erp hatasız çalıştı ama local_id dönmedi (bkz. log)",
                     )
+
+                logger.info(
+                    "Otomatik kabul: staging_id=%d local_id=%d erp_fid=%s",
+                    staging_id, local_id, erp_fid,
+                )
+                return ProcessOutcome(
+                    staging_id=staging_id,
+                    status="inserted",
+                    erp_record_id=local_id,
+                    erp_fid=erp_fid,
+                    extracted=extracted,
+                    match_results=match_results,
+                    stok_atlandi=stok_atlandi,
+                )
 
         # Auto-accept değilse review kuyruğunda
         execute_update(

@@ -71,10 +71,11 @@ class TestPipelineAutoAcceptPersistsAlias:
             )
 
         mock_match_field.side_effect = _match
-        mock_write_erp.return_value = (100, 20899)
+        mock_write_erp.return_value = (100, 20899, False)
         mock_prefilter.return_value = "pending"
 
-        _process_staging_record({"id": 1, "raw_text": "test"})
+        outcome = _process_staging_record({"id": 1, "raw_text": "test"})
+        assert outcome.status == "inserted"
 
         # tedarikci + hammadde + ambalaj → 3 alias kaydı
         assert mock_save_alias.call_count == 3
@@ -185,10 +186,9 @@ class TestPipelineAutoAcceptPersistsAlias:
             matched_entity_name="ZA-UX Kimya",
         )
         mock_save_alias.side_effect = RuntimeError("DB patladı")
-        mock_write_erp.return_value = (100, 20899)
+        mock_write_erp.return_value = (100, 20899, False)
         mock_prefilter.return_value = "pending"
 
-        # Crash etmemeli
         outcome = _process_staging_record({"id": 1, "raw_text": "test"})
         assert outcome.status == "inserted"
         mock_write_erp.assert_called_once()
@@ -363,6 +363,8 @@ class TestResolveReviewSendsWhatsAppReply:
     ):
 
         from src.web.app import resolve_review
+
+        mock_write_erp.return_value = (99999, False)
 
         extracted = {
             "durum": "alinmadi",
