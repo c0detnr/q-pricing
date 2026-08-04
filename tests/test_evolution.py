@@ -115,7 +115,7 @@ class TestWebhookEndpoint:
         assert "source_message_id" in sql
         assert params[0] == "BAE5E90A1C2D1234"
         assert params[1] == "120363411910229892@g.us"
-        assert params[2] == "Tedarikçi firma: X"
+        assert params[4] == "Tedarikçi firma: X"
 
     @patch("src.ingestion.evolution._process_staging_record")
     @patch("src.ingestion.evolution.execute_insert", return_value=99)
@@ -224,7 +224,61 @@ class TestWebhookEndpoint:
         assert resp.json()["status"] == "accepted"
         # text parametresi "uzun mesaj"
         sql, params = mock_insert.call_args.args
-        assert params[2] == "uzun mesaj"
+        assert params[4] == "uzun mesaj"
+
+    @patch("src.ingestion.evolution._process_staging_record")
+    @patch("src.ingestion.evolution.fetch_one", return_value={"isim": "SATIŞ OĞUZHAN"})
+    @patch("src.ingestion.evolution.execute_insert", return_value=99)
+    def test_participant_number_stores_human_readable_sender_in_both_fields(
+        self, mock_insert, mock_fetch, mock_process,
+    ):
+        """ERP'deki isim, staging sender_name ve instance_id alanlarına yazılır."""
+        client = _build_app()
+        payload = _make_payload()
+        payload["data"]["key"]["participant"] = "905551112233@s.whatsapp.net"
+
+        resp = client.post("/evolution/webhook", json=payload)
+
+        assert resp.status_code == 200
+        mock_fetch.assert_called_once_with(
+            "SELECT isim FROM ERP.wp_mesaj_hesaplar WHERE number = %s LIMIT 1",
+            ("905551112233",),
+        )
+        _, params = mock_insert.call_args.args
+        assert params[2:4] == ("SATIŞ OĞUZHAN", "SATIŞ OĞUZHAN")
+
+    @patch("src.ingestion.evolution._process_staging_record")
+    @patch("src.ingestion.evolution.fetch_one", return_value={"isim": "Emirix"})
+    @patch("src.ingestion.evolution.execute_insert", return_value=99)
+    def test_root_sender_fallback_resolves_group_sender_when_participant_missing(
+        self, mock_insert, mock_fetch, mock_process,
+    ):
+        """participant boşken root sender içindeki telefon ERP eşleşmesini sağlar."""
+        client = _build_app()
+        payload = _make_payload()
+        payload["sender"] = "905443816590@s.whatsapp.net"
+
+        resp = client.post("/evolution/webhook", json=payload)
+
+        assert resp.status_code == 200
+        mock_fetch.assert_called_once_with(
+            "SELECT isim FROM ERP.wp_mesaj_hesaplar WHERE number = %s LIMIT 1",
+            ("905443816590",),
+        )
+        _, params = mock_insert.call_args.args
+        assert params[2:4] == ("Emirix", "Emirix")
+
+    @patch("src.ingestion.evolution._process_staging_record")
+    @patch("src.ingestion.evolution.execute_insert", return_value=99)
+    def test_listener_instance_is_not_stored_as_sender(self, mock_insert, mock_process):
+        """Webhook'u alan merkezi instance gönderici kimliği değildir."""
+        client = _build_app()
+
+        resp = client.post("/evolution/webhook", json=_make_payload())
+
+        assert resp.status_code == 200
+        _, params = mock_insert.call_args.args
+        assert params[2:4] == (None, None)
 
     @patch("src.ingestion.evolution._process_staging_record")
     @patch("src.ingestion.evolution.execute_insert", return_value=99)

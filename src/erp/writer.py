@@ -8,6 +8,7 @@ import datetime
 import logging
 
 import httpx
+from mysql.connector import Error as MySQLError
 
 from src.db.connection import (
     execute_insert,
@@ -390,6 +391,27 @@ def _stok_girisi_yap(
     )
 
 
+def _enqueue_fiyat_alma_gonderim(fid: int, hammadde_id: int) -> None:
+    """Yeni fiyat için bekleyen gönderim kaydı oluşturur.
+
+    Gönderim kuyruğu yazılamazsa fiyat kaydı korunur; hata loglanır.
+    """
+    try:
+        execute_insert(
+            """INSERT INTO ERP.fiyat_alma_gonderim (
+                fid, hammadde, gonderildi
+            ) VALUES (%s, %s, %s)""",
+            (fid, hammadde_id, 0),
+        )
+    except MySQLError:
+        logger.warning(
+            "Fiyat gönderim kuyruğuna yazılamadı: fid=%d hammadde=%d",
+            fid,
+            hammadde_id,
+            exc_info=True,
+        )
+
+
 def _write_to_erp_fiyat_alma(
     extracted: HammaddeMesaji,
     match_results: dict[str, MatchResult],
@@ -485,17 +507,17 @@ def _write_to_erp_fiyat_alma(
             extracted.fiyat, para_norm, usd_kur_db, eur_kur_db,
         )
 
-    # Gönderen adı ve instance_id'yi staging_messages'ten oku
-    sender_name = None
-    instance_id = None
+    # İnsan okunur gönderen adını staging_messages'ten oku.
+    # Yeni kayıtlar iki alanı da aynı `isim` değeriyle tutar; eski kayıtlar için
+    # sender_name önceliklidir, yalnız instance_id doluysa ona geri düşülür.
+    sender_identity = None
     try:
         row = fetch_one(
             "SELECT sender_name, instance_id FROM staging_messages WHERE id = %s",
             (staging_message_id,),
         )
         if row:
-            sender_name = row.get("sender_name")
-            instance_id = row.get("instance_id")
+            sender_identity = row.get("sender_name") or row.get("instance_id")
     except Exception:
         logger.warning("sender_name/instance_id okunamadı: staging_id=%d", staging_message_id)
 
@@ -542,8 +564,8 @@ def _write_to_erp_fiyat_alma(
             "1" if erp_ambalaj_id else "0",
             "1" if extracted.durum.value == "alindi" else "0",
             aciklama,
-            sender_name or "",
-            instance_id or "",
+            sender_identity or "",
+            sender_identity or "",
             user_id,
             hangi_firma,
             extracted.musteri_adi_raw or "",
@@ -558,6 +580,8 @@ def _write_to_erp_fiyat_alma(
             usd_kur_db,
         ),
     )
+
+    _enqueue_fiyat_alma_gonderim(next_fid, erp_hammadde_id)
 
     if extracted.durum.value == "alindi":
         if stok_atlandi:
