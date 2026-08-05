@@ -42,7 +42,7 @@ class Settings(BaseSettings):
     evolution_group_jids: str = ""  # virgülle ayrılmış; boş = tüm gruplar
     evolution_webhook_secret: str = ""  # opsiyonel paylaşımlı secret (boş = doğrulama yok)
 
-    model_config = {"env_file": ".env", "env_file_encoding": "utf-8"}
+    model_config = {"env_file": ".env", "env_file_encoding": "utf-8", "extra": "ignore"}
 
 
 settings = Settings()

@@ -102,6 +102,20 @@ def write_to_erp(
     if not hammadde_result or hammadde_result.matched_entity_id is None:
         raise ValueError("Hammadde eşleşmesi zorunludur")
 
+    # ALINDI durumunda miktar/adet kontrolü — hiçbir INSERT yapılmadan önce
+    if extracted.durum.value == "alindi":
+        alinan_miktar = extracted.alinan_miktar
+        alinan_adet = extracted.alinan_adet
+        miktar_ok = (
+            alinan_miktar is not None and alinan_miktar > 0
+            and alinan_adet is not None and alinan_adet > 0
+        )
+        if not miktar_ok:
+            raise ValueError(
+                f"miktar/adet eksik: durum=alindi ama alinan_miktar={alinan_miktar} "
+                f"alinan_adet={alinan_adet}"
+            )
+
     tedarikci_id = tedarikci_result.matched_entity_id
     hammadde_id = hammadde_result.matched_entity_id
 
@@ -453,17 +467,6 @@ def _write_to_erp_fiyat_alma(
     alinma_tarihi = datetime.date.today()
     alinan_miktar = extracted.alinan_miktar
     alinan_adet = extracted.alinan_adet
-    miktar_ok = (
-        alinan_miktar is not None and alinan_miktar > 0
-        and alinan_adet is not None and alinan_adet > 0
-    )
-
-    # durum "alindi" ama miktar/adet yoksa hiç INSERT yapma
-    if extracted.durum.value == "alindi" and not miktar_ok:
-        raise ValueError(
-            f"Stok girişi için miktar/adet eksik: "
-            f"staging_id={staging_message_id} miktar={alinan_miktar} adet={alinan_adet}"
-        )
 
     stok_atlandi = False
     alinan_miktar_num = float(alinan_miktar) if alinan_miktar is not None else 0.0
