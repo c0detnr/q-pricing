@@ -67,7 +67,12 @@ Commit etme.
 ## Kritik İş Mantığı
 
 ### Mesaj Extraction (PRD §8)
-- `Alındı`/`Alınmadı` ve `Usd kg`/`Euro kg`/`TL kg`: hangisinde `x` varsa geçerli.
+- Şablonda 3 checkbox var: `Alındı`, `Alınmadı`, `Alındı Yolda`. Hangisinde `x` varsa durum odur:
+  - `Alındı: x` → `alindi` (irsaliye var, stok girişi yapılır)
+  - `Alındı Yolda: x` → `alindi_yolda` (satın alındı ama henüz yolda; stok girişi yapılmaz)
+  - `Alınmadı: x` → `alinmadi` (sadece fiyat teklifi)
+  - Hiçbiri işaretli değilse → `belirsiz` (insan onayına düşer)
+- `Usd kg`/`Euro kg`/`TL kg`: hangisinde `x` varsa geçerli.
 - Ondalık virgül: `1,88` → `1.88`.
 - Türkçe karakter normalize edilmeden karşılaştırma yapma.
 - LLM emin değilse alan `null` kalsın, uydurma.
@@ -120,12 +125,19 @@ Akış:
   - `eur_kur`, `usd_kur` = `apiKur`'dan çekilen değerler (günlük cache + 1 saat TTL)
   - Kur API başarısızsa `eur_kur=usd_kur=0`, fiyat ham yazılır, `logger.warning` atar
   - `_convert_to_usd()` saf fonksiyon: USD passthrough, TL=`fiyat/usd_kur`, EUR=`fiyat*(eur_kur/usd_kur)`
-- `hangi_firma`: alici_firma_raw'dan çözülür (mega→1, rex→8, vs)
+- `satin_alindi`: alici_firma_raw'dan çözülür (mega→1, rex→8, vs)
 - `kim_icin`: musteri_adi_raw
 - `amkg`: ambalaj_kg string
 - `tedarikci_isim` / `urun_isim`: matched entity name
 - `to_mus`: alici_firma_raw
 - `user`: `ERP_AI_USER_ID = 100` (ERP.users.nick='ai', isim='AI') — tüm insert'ler daima bu kullanıcı adına yazılır
+- **`satin_alindi` ve `ayol` kolonları** (PRD'de yok, ERPJS'ten geldi — `erp.fiyat-al.AGENTS.md`):
+  - `satin_alindi="1"`: ürün satın alındı (`alindi` veya `alindi_yolda`)
+  - `ayol="1"`: yolda (henüz irsaliye yok, `_stok_girisi_yap` atlanır)
+  - `alindi` → `satin_alindi="1"`, `ayol="0"`, stok girişi tetiklenir
+  - `alindi_yolda` → `satin_alindi="1"`, `ayol="1"`, stok girişi **yapılmaz**
+  - `alinmadi` → `satin_alindi="0"`, `ayol="0"`
+  - Her iki alındı durumu da `alinan_miktar`/`alinan_adet` zorunlu kılar (writer erken `ValueError` fırlatır)
 
 ### Kur API
 - URL: `http://192.168.1.66/erp/cron/apiKur`

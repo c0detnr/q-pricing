@@ -23,6 +23,8 @@ _TEMPLATE_KEYWORDS: list[str] = [
     "ambalaj",
     "alındı",
     "alindi",
+    "alındı yolda",
+    "alindi yolda",
     "alınmadı",
     "alinmadi",
     "usd kg",

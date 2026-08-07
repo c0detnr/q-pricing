@@ -1,13 +1,13 @@
 """
-Review onayı + auto_accept sonrası kalıcı alias önbelleği testleri.
+Review onayı sonrası alias önbelleği testleri.
 
-Senaryo: insan bir kez "bize yeni gelen tedarikçi" metnini onayladığında,
-bir sonraki mesajda aynı (veya normalize eşdeğer) metin gelince fuzzy+LLM
-akışına düşmeden, alias tablosundan anında AUTO_ACCEPT olarak eşleşmeli.
+Davranış: İnsan bir kez onayladığında o kayıt ERP'ye yazılır ama seçim
+kalıcı olarak hatırlanmaz — alias tablosuna yazılmaz. Aynı metin yeni bir
+mesajda geldiğinde tekrar onay kuyruğuna düşer.
 
 2 katmanlı test:
   - `src/pipeline._save_match_result`  → AUTO_ACCEPT'leri alias'a yazar
-  - `src/web.app.resolve_review`      → onay anında alias'a yazar
+  - `src/web.app.resolve_review`      → onay anında alias'a yazmaz
   - `src/matching.matcher.match_field` → alias varsa fuzzy/LLM atlanır
 
 Tüm DB çağrıları mock'lanmıştır.
@@ -199,25 +199,23 @@ class TestPipelineAutoAcceptPersistsAlias:
 # ---------------------------------------------------------------------------
 
 
-class TestResolveReviewPersistsAlias:
-    """`resolve_review` approve branch'i kalıcı alias kaydetmeli."""
+class TestResolveReviewDoesNotPersistAlias:
+    """`resolve_review` approve branch'i kalıcı alias kaydetmemeli."""
 
     @patch("src.web.app.reply_to_staging_message")
     @patch("src.web.app.memory_store")
-    @patch("src.web.app.save_alias")
     @patch("src.web.app.write_to_erp_fiyat_alma")
     @patch("src.web.app.execute_update")
     @patch("src.web.app.fetch_one")
-    def test_approve_writes_alias_with_normalized_text(
+    def test_approve_does_not_write_alias(
         self,
         mock_fetch_one,
         mock_update,
         mock_write_erp,
-        mock_save_alias,
         mock_memory,
         mock_reply,
     ):
-        """Onaylanan metin normalize edilip alias'a yazılmalı."""
+        """Onaylanan metin alias'a yazılmamalı — seçim hatırlanmaz."""
         from src.web.app import resolve_review
 
         # İlk fetch_one: review queue satırı
@@ -242,20 +240,9 @@ class TestResolveReviewPersistsAlias:
             resolve_review(queue_id=42, action="approve", resolved_entity_id=737)
         )
 
-        mock_save_alias.assert_called_once()
-        call = mock_save_alias.call_args
-        assert call.kwargs["entity_id"] == 737
-        assert call.kwargs["entity_type"] == EntityType.TEDARIKCI
-        # "Za-Ux  Kimya" → normalize → "zauxkimya"
-        assert call.kwargs["alias_normalized"] == "zauxkimya"
-        # Bu test fixture'da llm_extraction_json/match_result_json yok → ERP insert
-        # atlanır; reply de yalnız ERP insert sonrası çağrılıyor.
-        mock_write_erp.assert_not_called()
-        mock_reply.assert_not_called()
 
     @patch("src.web.app.reply_to_staging_message")
     @patch("src.web.app.memory_store")
-    @patch("src.web.app.save_alias")
     @patch("src.web.app.write_to_erp_fiyat_alma")
     @patch("src.web.app.execute_update")
     @patch("src.web.app.fetch_one")
@@ -264,7 +251,6 @@ class TestResolveReviewPersistsAlias:
         mock_fetch_one,
         mock_update,
         mock_write_erp,
-        mock_save_alias,
         mock_memory,
         mock_reply,
     ):
@@ -284,12 +270,10 @@ class TestResolveReviewPersistsAlias:
 
         asyncio.run(resolve_review(queue_id=42, action="reject"))
 
-        mock_save_alias.assert_not_called()
         mock_reply.assert_not_called()
 
     @patch("src.web.app.reply_to_staging_message")
     @patch("src.web.app.memory_store")
-    @patch("src.web.app.save_alias")
     @patch("src.web.app.write_to_erp_fiyat_alma")
     @patch("src.web.app.execute_update")
     @patch("src.web.app.fetch_one")
@@ -298,7 +282,6 @@ class TestResolveReviewPersistsAlias:
         mock_fetch_one,
         mock_update,
         mock_write_erp,
-        mock_save_alias,
         mock_memory,
         mock_reply,
     ):
@@ -318,7 +301,6 @@ class TestResolveReviewPersistsAlias:
 
         asyncio.run(resolve_review(queue_id=42, action="approve", resolved_entity_id=None))
 
-        mock_save_alias.assert_not_called()
         mock_reply.assert_not_called()
 
 
@@ -348,7 +330,6 @@ class TestResolveReviewSendsWhatsAppReply:
 
     @patch("src.web.app.reply_to_staging_message")
     @patch("src.web.app.memory_store")
-    @patch("src.web.app.save_alias")
     @patch("src.web.app.write_to_erp_fiyat_alma")
     @patch("src.web.app.execute_update")
     @patch("src.web.app.fetch_one")
@@ -357,7 +338,6 @@ class TestResolveReviewSendsWhatsAppReply:
         mock_fetch_one,
         mock_update,
         mock_write_erp,
-        mock_save_alias,
         mock_memory,
         mock_reply,
     ):

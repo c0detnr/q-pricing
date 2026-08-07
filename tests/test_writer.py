@@ -95,6 +95,101 @@ class TestConvertToUsd:
         assert fiyat_usd == 100.0
 
 
+# ---------- Vade ("pesin") mantığı ----------
+
+
+class TestVadePesin:
+    """ERP.fiyat_alma.vade sütununa ödeme şekli 'Peşin' ise 'pesin' yazılmalı."""
+
+    @patch("src.erp.writer._get_erp_firma_id", return_value="1")
+    @patch("src.erp.writer.execute_insert")
+    @patch("src.erp.writer.fetch_one", return_value={"max_fid": 100})
+    def test_pesin_yazilir(self, mock_fetch_one, mock_insert, mock_firma):
+        """odeme_sekli='Peşin' → vade='pesin'."""
+        from src.erp.writer import write_to_erp_fiyat_alma
+
+        extracted = HammaddeMesaji(
+            durum=DurumTipi.ALINMADI,
+            tedarikci_firma_raw="Test",
+            urun_raw="Test",
+            fiyat=1.0,
+            para_birimi=ParaBirimi.USD,
+            odeme_sekli="Peşin",
+        )
+        match_results = {
+            "tedarikci": _mr(1, "Test"),
+            "hammadde": _mr(2, "Test"),
+        }
+        write_to_erp_fiyat_alma(extracted, match_results, staging_message_id=1)
+        # İlk INSERT ERP.fiyat_alma; sonraki ERP.fiyat_alma_gonderim.
+        params = mock_insert.call_args_list[0].args[1]
+        # INSERT sırası: ... vade ... (13. parametre, 0-indexed 12)
+        assert params[12] == "pesin"
+
+    @patch("src.erp.writer._get_erp_firma_id", return_value="1")
+    @patch("src.erp.writer.execute_insert")
+    @patch("src.erp.writer.fetch_one", return_value={"max_fid": 100})
+    def test_pesin_uppercase_ve_bosluk(self, mock_fetch_one, mock_insert, mock_firma):
+        """'PEŞİN', ' pesin  ', 'PESIN' gibi varyasyonlar da 'pesin' yazılmalı."""
+        from src.erp.writer import write_to_erp_fiyat_alma
+
+        for val in ["PEŞİN", " pesin  ", "PESIN", "Peşin Ödeme"]:
+            extracted = HammaddeMesaji(
+                durum=DurumTipi.ALINMADI,
+                tedarikci_firma_raw="Test",
+                urun_raw="Test",
+                fiyat=1.0,
+                para_birimi=ParaBirimi.USD,
+                odeme_sekli=val,
+            )
+            match_results = {
+                "tedarikci": _mr(1, "Test"),
+                "hammadde": _mr(2, "Test"),
+            }
+            write_to_erp_fiyat_alma(extracted, match_results, staging_message_id=1)
+            params = mock_insert.call_args_list[0].args[1]
+            assert params[12] == "pesin", f"{val!r} için pesin yazılmadı"
+
+    @patch("src.erp.writer._get_erp_firma_id", return_value="1")
+    @patch("src.erp.writer.execute_insert")
+    @patch("src.erp.writer.fetch_one", return_value={"max_fid": 100})
+    def test_pesin_degilse_gun_sayisi_yazilir(
+        self, mock_fetch_one, mock_insert, mock_firma
+    ):
+        """Ödeme 'peşin' değilse fiyat_gecerlilik_gun yazılmalı."""
+        from src.erp.writer import write_to_erp_fiyat_alma
+
+        extracted = HammaddeMesaji(
+            durum=DurumTipi.ALINMADI,
+            tedarikci_firma_raw="Test",
+            urun_raw="Test",
+            fiyat=1.0,
+            para_birimi=ParaBirimi.USD,
+            odeme_sekli="30 gün vade",
+            fiyat_gecerlilik_gun=30,
+        )
+        match_results = {
+            "tedarikci": _mr(1, "Test"),
+            "hammadde": _mr(2, "Test"),
+        }
+        write_to_erp_fiyat_alma(extracted, match_results, staging_message_id=1)
+        params = mock_insert.call_args_list[0].args[1]
+        assert params[12] == "30"
+
+
+def _mr(entity_id: int, name: str):
+    from src.matching.models import MatchAction, MatchResult
+    return MatchResult(
+        entity_type=EntityType.HAMMADDE,
+        extracted_text="test",
+        extracted_text_normalized="test",
+        action=MatchAction.AUTO_ACCEPT,
+        matched_entity_id=entity_id,
+        matched_entity_name=name,
+        confidence=1.0,
+    )
+
+
 # ---------- _fetch_kur ----------
 
 class TestFetchKur:
@@ -342,7 +437,137 @@ class TestWriteToErpFiyatAlmaUsd:
             writer.write_to_erp_fiyat_alma(extracted, match_results, 1)
 
         params = captured["params"]
-        assert params[19:21] == ("SATIŞ OĞUZHAN", "SATIŞ OĞUZHAN")
+        # ayol eklendi → sender alanları 19:21'den 20:22'ye kaydı
+        assert params[20:22] == ("SATIŞ OĞUZHAN", "SATIŞ OĞUZHAN")
+
+
+class TestSatinAlindiVeAyol:
+    """satin_alindi ve ayol kolonlarının duruma göre doğru yazılması."""
+
+    def _extracted(self, durum: DurumTipi) -> HammaddeMesaji:
+        return HammaddeMesaji(
+            durum=durum,
+            fiyat=1.50,
+            para_birimi=ParaBirimi.USD,
+            birim="kg",
+            alinan_miktar=220.0,
+            alinan_adet=4,
+        )
+
+    def _capture(self):
+        captured = {}
+
+        def fake_execute(sql, params):
+            if "INSERT INTO ERP.fiyat_alma (" in sql:
+                captured["params"] = params
+            return 12345
+
+        return captured, fake_execute
+
+    def _patches(self):
+        return [
+            patch.object(writer, "_fetch_kur", return_value=(47.0, 54.0)),
+            patch.object(writer, "_get_next_fid", return_value=99999),
+            patch.object(writer, "_get_erp_firma_id", return_value="1"),
+        ]
+
+    def _match_results(self):
+        from src.matching.models import MatchAction, MatchResult
+
+        return {
+            "tedarikci": MatchResult(
+                entity_type=EntityType.TEDARIKCI,
+                extracted_text="x",
+                extracted_text_normalized="x",
+                action=MatchAction.AUTO_ACCEPT,
+                confidence=1.0,
+                matched_entity_id=11,
+                matched_entity_name="Ted A",
+            ),
+            "hammadde": MatchResult(
+                entity_type=EntityType.HAMMADDE,
+                extracted_text="x",
+                extracted_text_normalized="x",
+                action=MatchAction.AUTO_ACCEPT,
+                confidence=1.0,
+                matched_entity_id=22,
+                matched_entity_name="Ham A",
+            ),
+        }
+
+    def test_alindi_sets_satin_alindi_1_ayol_0(self):
+        """alindi → satin_alindi=1, ayol=0; stok girişi tetiklenir."""
+        captured, fake = self._capture()
+        with self._patches()[0], self._patches()[1], self._patches()[2], \
+             patch.object(writer, "_stok_girisi_yap") as mock_stok, \
+             patch.object(writer, "execute_insert", side_effect=fake):
+            writer.write_to_erp_fiyat_alma(
+                self._extracted(DurumTipi.ALINDI),
+                self._match_results(),
+                staging_message_id=1,
+            )
+
+        assert captured["params"][17] == "1"  # satin_alindi
+        assert captured["params"][18] == "0"  # ayol
+        mock_stok.assert_called_once()
+
+    def test_alindi_yolda_sets_satin_alindi_1_ayol_1_no_stok(self):
+        """alindi_yolda → satin_alindi=1, ayol=1; stok girişi YAPILMAZ."""
+        captured, fake = self._capture()
+        with self._patches()[0], self._patches()[1], self._patches()[2], \
+             patch.object(writer, "_stok_girisi_yap") as mock_stok, \
+             patch.object(writer, "execute_insert", side_effect=fake):
+            writer.write_to_erp_fiyat_alma(
+                self._extracted(DurumTipi.ALINDI_YOLDA),
+                self._match_results(),
+                staging_message_id=1,
+            )
+
+        assert captured["params"][17] == "1"  # satin_alindi
+        assert captured["params"][18] == "1"  # ayol
+        mock_stok.assert_not_called()
+
+    def test_alinmadi_sets_satin_alindi_0_ayol_0(self):
+        """alinmadi → satin_alindi=0, ayol=0; stok girişi yok."""
+        extracted = HammaddeMesaji(
+            durum=DurumTipi.ALINMADI,
+            fiyat=1.50,
+            para_birimi=ParaBirimi.USD,
+            birim="kg",
+        )
+        captured, fake = self._capture()
+        with self._patches()[0], self._patches()[1], self._patches()[2], \
+             patch.object(writer, "_stok_girisi_yap") as mock_stok, \
+             patch.object(writer, "execute_insert", side_effect=fake):
+            writer.write_to_erp_fiyat_alma(
+                extracted, self._match_results(), staging_message_id=1,
+            )
+
+        assert captured["params"][17] == "0"
+        assert captured["params"][18] == "0"
+        mock_stok.assert_not_called()
+
+    def test_alindi_yolda_requires_miktar_adet(self):
+        """alindi_yolda durumunda miktar/adet eksikse ValueError fırlatılır.
+
+        Validasyon `write_to_erp` seviyesindedir (henüz INSERT yapılmadan önce),
+        bu yüzden test public wrapper'ı çağırır.
+        """
+        from src.erp.writer import write_to_erp
+
+        extracted = HammaddeMesaji(
+            durum=DurumTipi.ALINDI_YOLDA,
+            fiyat=1.50,
+            para_birimi=ParaBirimi.USD,
+            birim="kg",
+            alinan_miktar=None,
+            alinan_adet=None,
+        )
+        with patch.object(writer, "_fetch_kur", return_value=(47.0, 54.0)):
+            with pytest.raises(ValueError, match="miktar/adet eksik"):
+                write_to_erp(
+                    extracted, self._match_results(), staging_message_id=1,
+                )
 
 
 class TestFiyatAlmaGonderim:

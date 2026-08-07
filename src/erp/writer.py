@@ -102,8 +102,11 @@ def write_to_erp(
     if not hammadde_result or hammadde_result.matched_entity_id is None:
         raise ValueError("Hammadde eşleşmesi zorunludur")
 
-    # ALINDI durumunda miktar/adet kontrolü — hiçbir INSERT yapılmadan önce
-    if extracted.durum.value == "alindi":
+    # "Alındı" veya "Alındı Yolda" durumunda miktar/adet kontrolü — hiçbir INSERT
+    # yapılmadan önce. Yolda durumunda henüz irsaliye olmadığı için stok girişi
+    # atlanacak ama miktar/adet bilgisi hâlâ zorunlu (kayıtta yer alacak).
+    satin_alindi_deger = extracted.durum.value in ("alindi", "alindi_yolda")
+    if satin_alindi_deger:
         alinan_miktar = extracted.alinan_miktar
         alinan_adet = extracted.alinan_adet
         miktar_ok = (
@@ -112,7 +115,7 @@ def write_to_erp(
         )
         if not miktar_ok:
             raise ValueError(
-                f"miktar/adet eksik: durum=alindi ama alinan_miktar={alinan_miktar} "
+                f"miktar/adet eksik: durum={extracted.durum.value} ama alinan_miktar={alinan_miktar} "
                 f"alinan_adet={alinan_adet}"
             )
 
@@ -456,17 +459,24 @@ def _write_to_erp_fiyat_alma(
     user_id = ERP_AI_USER_ID
     hangi_firma = _get_erp_firma_id(extracted.alici_firma_raw)
 
-    # Vade: fiyat_gecerlilik_gun sayısal ise string'e çevir
-    vade_str = str(extracted.fiyat_gecerlilik_gun) if extracted.fiyat_gecerlilik_gun else ""
-
-    # Ödeme şekli: "Peşin" -> vade'ye yaz
-    if extracted.odeme_sekli and extracted.odeme_sekli.strip().lower().startswith("peşin"):
+    # Vade: ödeme şekli "Peşin" ise daima "pesin" yazılır.
+    # "Peşin" / "PEŞİN" / "pesin" gibi varyasyonlar normalize() ile karşılaştırılır.
+    odeme_norm = normalize(extracted.odeme_sekli) if extracted.odeme_sekli else ""
+    if odeme_norm == "pesin":
         vade_str = "pesin"
+    else:
+        vade_str = str(extracted.fiyat_gecerlilik_gun) if extracted.fiyat_gecerlilik_gun else ""
 
     # Alınan miktar/adet alanları
     alinma_tarihi = datetime.date.today()
     alinan_miktar = extracted.alinan_miktar
     alinan_adet = extracted.alinan_adet
+
+    # Alındı mı / Yolda mı: ERP'nin ayrı iki kolonu var.
+    #   satin_alindi=1 → ürün satın alındı (alındı veya alındı+yolda)
+    #   ayol=1          → yolda (henüz irsaliye yok, stok girişi yapılmaz)
+    satin_alindi_erp = "1" if extracted.durum.value in ("alindi", "alindi_yolda") else "0"
+    ayol_erp = "1" if extracted.durum.value == "alindi_yolda" else "0"
 
     stok_atlandi = False
     alinan_miktar_num = float(alinan_miktar) if alinan_miktar is not None else 0.0
@@ -532,7 +542,7 @@ def _write_to_erp_fiyat_alma(
             hammadde, marka, mensei,
             orj_fiyat, fiyat, para_birimi, birim, vade, kdv_oran, kdv_status,
             ambalaj_id, ambalaj_status,
-            satin_alindi,
+            satin_alindi, ayol,
             aciklama, sender_name, instance_id, user, hangi_firma, kim_icin,
             min_ambalaj, alinan_miktar, alinan_adet, amkg,
             tedarikci_isim, to_mus, urun_isim,
@@ -542,7 +552,8 @@ def _write_to_erp_fiyat_alma(
             %s, %s, %s,
             %s, %s, %s, %s, %s, %s, %s,
             %s, %s,
-            %s, %s, %s, %s, %s, %s, %s,
+            %s, %s,
+            %s, %s, %s, %s, %s, %s,
             %s, %s, %s, %s,
             %s, %s, %s,
             %s, %s
@@ -565,7 +576,8 @@ def _write_to_erp_fiyat_alma(
             "hariç",            # kdv_status
             erp_ambalaj_id,
             "1" if erp_ambalaj_id else "0",
-            "1" if extracted.durum.value == "alindi" else "0",
+            satin_alindi_erp,
+            ayol_erp,
             aciklama,
             sender_identity or "",
             sender_identity or "",
@@ -586,6 +598,9 @@ def _write_to_erp_fiyat_alma(
 
     _enqueue_fiyat_alma_gonderim(next_fid, erp_hammadde_id)
 
+    # Stok girişi sadece irsaliye geldiyse (satin_alindi=1 && ayol=0) yapılır.
+    # "Alındı Yolda" durumunda henüz irsaliye yok; ERP tarafında turuncu satır
+    # görünür, irsaliye geldiğinde kullanıcı ayol'u kapatıp manuel tetikler.
     if extracted.durum.value == "alindi":
         if stok_atlandi:
             logger.warning(
@@ -606,6 +621,12 @@ def _write_to_erp_fiyat_alma(
                 alinma_tarihi=alinma_tarihi,
                 next_fid=next_fid,
             )
+    elif extracted.durum.value == "alindi_yolda":
+        logger.info(
+            "Stok girişi atlandı — ürün yolda (irsaliye bekleniyor): "
+            "staging_id=%d fid=%d",
+            staging_message_id, next_fid,
+        )
 
     logger.info(
         "ERP.fiyat_alma'ya yazıldı: fid=%d tedarikci_tid=%d hammadde=%d "

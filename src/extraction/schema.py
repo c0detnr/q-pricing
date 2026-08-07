@@ -15,9 +15,10 @@ class ParaBirimi(str, Enum):
 
 class DurumTipi(str, Enum):
     """Mesajdaki alım durumu."""
-    ALINDI = "alindi"          # satın alma gerçekleşti
-    ALINMADI = "alinmadi"      # sadece fiyat teklifi
-    BELIRSIZ = "belirsiz"      # her iki alan da boş/işaretsiz -> insan onayına düşer
+    ALINDI = "alindi"                # satın alma gerçekleşti
+    ALINDI_YOLDA = "alindi_yolda"    # satın alındı ama henüz yolda (irsaliye yok)
+    ALINMADI = "alinmadi"            # sadece fiyat teklifi
+    BELIRSIZ = "belirsiz"            # checkbox'lar boş/işaretsiz -> insan onayına düşer
 
 
 class HammaddeMesaji(BaseModel):

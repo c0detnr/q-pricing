@@ -512,17 +512,6 @@ async def resolve_review_api(
             (resolved_entity_id, queue_id),
         )
 
-        # Alias kaydet
-        alias_normalized = normalize(row["extracted_text"] or "")
-        try:
-            save_alias(
-                entity_type=EntityType(row["field_type"]),
-                alias_normalized=alias_normalized,
-                entity_id=resolved_entity_id,
-            )
-        except Exception:
-            logger.exception("Alias kaydı başarısız: queue_id=%d", queue_id)
-
         # ERP'ye yaz
         staging_id = row["staging_message_id"]
         staging = fetch_one(

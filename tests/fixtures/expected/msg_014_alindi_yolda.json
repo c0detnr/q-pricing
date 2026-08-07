@@ -1,0 +1,21 @@
+{
+  "durum": "alindi_yolda",
+  "tedarikci_firma_raw": "Hicri Ercili",
+  "alici_firma_raw": "mega",
+  "urun_raw": "Gliserin farma",
+  "marka": null,
+  "mensei": "Yerli",
+  "fiyat": 2.35,
+  "para_birimi": "USD",
+  "birim": "kg",
+  "kdv_haric": true,
+  "ambalaj_raw": "Varil",
+  "ambalaj_kg": 220,
+  "teslim_yeri": "Mersin",
+  "odeme_sekli": "Peşin",
+  "fiyat_gecerlilik_gun": 2,
+  "musteri_adi_raw": "Mega Kimya Mersin",
+  "belirsiz_alanlar": [],
+  "alinan_miktar": 220.0,
+  "alinan_adet": 4
+}

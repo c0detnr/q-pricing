@@ -125,14 +125,20 @@ _SYSTEM_PROMPT = """Sen bir kimyasal hammadde tedarik mesajı ayrıştırıcıs�
 Aşağıdaki WhatsApp mesajını, verilen JSON şemasına göre ayrıştır.
 
 KURALLAR:
-- Şablon "checkbox" alanları içerir: "Alındı:" ve "Alınmadı:" alanlarından
-  hangisinin karşısında "x" varsa durum odur. İkisi de boşsa durum "belirsiz".
+- Şablon "checkbox" alanları içerir: "Alındı:", "Alınmadı:" ve "Alındı Yolda:"
+  alanlarından hangisinin karşısında "x" varsa durum odur:
+    * "Alındı: x"      → "alindi" (irsaliye var, stok şimdi girecek)
+    * "Alındı Yolda: x" → "alindi_yolda" (satın alındı ama henüz yolda; irsaliye yok)
+    * "Alınmadı: x"    → "alinmadi" (sadece fiyat teklifi)
+    * Hiçbiri işaretli değilse "belirsiz" (insan onayına düşer)
+  "Alındı" ve "Alındı Yolda" aynı anda işaretliyse öncelik "alindi"dadır.
 - "Usd kg", "Euro kg", "TL kg" (veya "Usd lt", "Euro lt", "TL lt" gibi)
   alanlarından hangisinde "x" varsa, "Fiyat" alanı o para birimindedir.
   Bu satırdaki birim (kg/lt/adet/m3) aynı zamanda ürünün miktar birimidir;
   "birim" alanına yaz.
-- "Alındı: x" işaretliyse "Alınan Miktar" değerini alinan_miktar, "Alınan Adet"
-  değerini alinan_adet alanına yaz. "Alınmadı: x" veya ikisi de boşsa bu alanları null bırak.
+- "Alındı: x" veya "Alındı Yolda: x" işaretliyse "Alınan Miktar" değerini
+  alinan_miktar, "Alınan Adet" değerini alinan_adet alanına yaz.
+  "Alınmadı: x" veya ikisi de boşsa bu alanları null bırak.
 - Örnek: "Alınan Miktar: 165" -> 165.0; "Alınan Adet: 4" -> 4.
   Emin değilsen null bırak, ASLA veri uydurma.
 - Emin olmadığın veya şablonda olmayan alanları null bırak, ASLA veri uydurma.
@@ -141,7 +147,7 @@ KURALLAR:
 
 JSON ŞEMASI:
 {
-  "durum": "alinmadi" | "alindi" | "belirsiz",
+  "durum": "alinmadi" | "alindi" | "alindi_yolda" | "belirsiz",
   "tedarikci_firma_raw": string | null,
   "alici_firma_raw": string | null,
   "urun_raw": string | null,

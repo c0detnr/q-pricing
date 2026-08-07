@@ -18,7 +18,6 @@ from src.erp.writer import write_to_erp_fiyat_alma
 from src.extraction.schema import DurumTipi, HammaddeMesaji, ParaBirimi
 from src.ingestion.evolution import is_evolution_enabled, reply_to_staging_message
 from src.ingestion.evolution import router as evolution_router
-from src.matching.db_loader import save_alias
 from src.matching.models import EntityType, MatchResult
 from src.matching.normalizer import normalize
 from src.memory.store import memory_store
@@ -347,21 +346,6 @@ async def resolve_review(
             "✅ Review onaylandı: queue_id=%d entity_id=%d",
             queue_id, resolved_entity_id,
         )
-
-        # Kalıcı önbellek: onaylanan metin → entity_id eşleşmesini alias tablosuna
-        # kaydet. Aynı metin yeni mesajda geldiğinde fuzzy/LLM adımlarını atlayıp
-        # anında AUTO_ACCEPT olur; review kuyruğuna tekrar düşmez.
-        alias_normalized = normalize(row["extracted_text"] or "")
-        try:
-            save_alias(
-                entity_type=EntityType(row["field_type"]),
-                alias_normalized=alias_normalized,
-                entity_id=resolved_entity_id,
-            )
-        except Exception:
-            logger.exception(
-                "Alias kaydı başarısız (review onayı): queue_id=%d", queue_id,
-            )
 
         # ERP'ye yazma denemesi: staging mesajını ve match_result'ı al
         staging_id = row["staging_message_id"]

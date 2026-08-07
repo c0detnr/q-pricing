@@ -33,7 +33,7 @@ CREATE TABLE IF NOT EXISTS fiyat_kayitlari (
     fiyat DECIMAL(12,4) NOT NULL,
     para_birimi ENUM('USD','EUR','TL') NOT NULL,
     birim VARCHAR(20) DEFAULT 'kg',
-    durum ENUM('alinmadi','alindi','belirsiz') NOT NULL,
+    durum ENUM('alinmadi','alindi','alindi_yolda','belirsiz') NOT NULL,
     mensei VARCHAR(100),
     marka VARCHAR(100),
     kdv_haric BOOLEAN DEFAULT TRUE,
