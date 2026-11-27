@@ -78,6 +78,11 @@ CREATE TABLE IF NOT EXISTS entity_aliases (
     UNIQUE KEY uq_alias (entity_type, alias_text_normalized)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+-- Q-Pricing otomatik eşleştirmesinden çıkarılan ERP ürünleri
+CREATE TABLE IF NOT EXISTS product_match_exclusions (
+    product_id INT PRIMARY KEY
+) ENGINE=InnoDB;
+
 -- Düşük güvenli / yeni kayıt gerektiren durumlar için onay kuyruğu (PRD §10)
 CREATE TABLE IF NOT EXISTS match_review_queue (
     id INT AUTO_INCREMENT PRIMARY KEY,

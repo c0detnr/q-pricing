@@ -25,6 +25,8 @@ Yeni endpoint ekleyen her değişiklikte bu dosya da güncellenmelidir.
 | GET | `/api/v1/pipeline/status/{id}` | Pipeline durum sorgula |
 | POST | `/api/v1/extract` | LLM ile mesaj parse et |
 | GET | `/api/v1/entities/search` | ERP'de entity ara |
+| GET | `/api/v1/product-match-settings` | Ürün ara veya otomatik eşleştirmeden çıkarılanları listele |
+| PUT | `/api/v1/product-match-settings/{product_id}` | Bir ürünün otomatik eşleştirme ayarını değiştir |
 | POST | `/api/v1/match` | Entity eşleştirme yap |
 | GET | `/api/v1/review` | Onay kuyruğunu listele |
 | POST | `/api/v1/review/{id}/resolve` | Review kaydını çözümle |
@@ -250,6 +252,18 @@ ERP tablolarında entity arar (LIKE sorgusu).
 **Hata:** `400` — geçersiz `field_type`.
 
 ---
+
+### GET /api/v1/product-match-settings
+
+Boş `q` kayıtlı dışlamaları listeler. Dolu `q` ürün adına göre en fazla 30 aktif ERP ürünü döndürür. Aramada boşluklar yok sayılır. `id`, `ERP.urunler.urun_id` değeridir.
+
+```json
+[{"id":126,"name":"GAZYAĞI İMALAT KARIŞIM QUEMEN","excluded":true}]
+```
+
+### PUT /api/v1/product-match-settings/{product_id}
+
+JSON istek ve yanıt örneği: `{"excluded":true}`. `false` işareti kaldırır. Var olmayan veya aktif olmayan bir ürünü dışlama isteği `404` döner. İşaretli ürün, kayıtlı bir alias üzerinden de otomatik seçilemez. Elle ürün araması mevcut ürün filtreleriyle çalışır.
 
 ### POST /api/v1/match
 

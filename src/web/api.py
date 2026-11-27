@@ -8,7 +8,7 @@ import json
 import logging
 from typing import Any, Optional
 
-from fastapi import APIRouter, Form, HTTPException, Query
+from fastapi import APIRouter, Form, HTTPException, Path, Query
 from pydantic import BaseModel
 
 from src.db.connection import execute_insert, execute_update, fetch_all, fetch_one
@@ -73,6 +73,14 @@ class ReviewQueueItemOut(BaseModel):
 class EntitySearchResult(BaseModel):
     id: int
     name: str
+
+
+class ProductMatchSetting(BaseModel):
+    excluded: bool
+
+
+class ProductMatchSettingOut(EntitySearchResult, ProductMatchSetting):
+    pass
 
 
 class PipelineOutcomeOut(BaseModel):
@@ -388,6 +396,45 @@ async def search_entities(
         params + (limit,),
     )
     return [EntitySearchResult(id=r["id"], name=r["name"]) for r in rows]
+
+
+@router.get("/product-match-settings", response_model=list[ProductMatchSettingOut])
+def list_product_match_settings(q: str = Query("", max_length=255)):
+    q = q.strip()
+    if q:
+        return fetch_all(
+            "SELECT u.urun_id AS id, u.isim AS name, (e.product_id IS NOT NULL) AS excluded "
+            "FROM ERP.urunler AS u "
+            "LEFT JOIN product_match_exclusions AS e ON e.product_id = u.urun_id "
+            "WHERE u.sil = 0 AND u.onay = 1 AND u.recete = 0 "
+            "AND REPLACE(u.isim, ' ', '') LIKE %s "
+            "ORDER BY u.isim, u.urun_id LIMIT 30",
+            (f"%{q.replace(' ', '')}%",),
+        )
+    return fetch_all(
+        "SELECT e.product_id AS id, COALESCE(u.isim, CONCAT('Ürün #', e.product_id)) AS name, "
+        "TRUE AS excluded FROM product_match_exclusions AS e "
+        "LEFT JOIN ERP.urunler AS u ON u.urun_id = e.product_id ORDER BY name, id"
+    )
+
+
+@router.put("/product-match-settings/{product_id}", response_model=ProductMatchSetting)
+def set_product_match_setting(body: ProductMatchSetting, product_id: int = Path(gt=0)):
+    if body.excluded:
+        if not fetch_one(
+            "SELECT urun_id FROM ERP.urunler WHERE urun_id = %s "
+            "AND sil = 0 AND onay = 1 AND recete = 0",
+            (product_id,),
+        ):
+            raise HTTPException(status_code=404, detail="Ürün bulunamadı.")
+        execute_update(
+            "INSERT INTO product_match_exclusions (product_id) VALUES (%s) "
+            "ON DUPLICATE KEY UPDATE product_id = VALUES(product_id)",
+            (product_id,),
+        )
+    else:
+        execute_update("DELETE FROM product_match_exclusions WHERE product_id = %s", (product_id,))
+    return body
 
 
 @router.post("/match", response_model=dict[str, Any])

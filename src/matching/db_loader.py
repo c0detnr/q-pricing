@@ -56,6 +56,11 @@ def _fetch_all_from_table(table_info: tuple[str, str, str]) -> list[EntityRecord
             filter_sql = _FILTER_MAP.get(etype, "")
             break
     query = f"SELECT {id_col} AS id, {name_col} AS ad FROM {full_table} WHERE 1=1{filter_sql}"
+    if full_table == "ERP.urunler":
+        query += (
+            " AND NOT EXISTS (SELECT 1 FROM product_match_exclusions AS excluded "
+            "WHERE excluded.product_id = urunler.urun_id)"
+        )
     rows = fetch_all(query)
     return [
         EntityRecord(id=row["id"], ad=row["ad"])
@@ -131,11 +136,16 @@ def check_alias_exact_match(
     Returns:
         Eşleşen entity_id veya None
     """
-    row = fetch_one(
+    query = (
         "SELECT entity_id FROM entity_aliases "
-        "WHERE entity_type = %s AND alias_text_normalized = %s",
-        (entity_type.value, normalized_text),
+        "WHERE entity_type = %s AND alias_text_normalized = %s"
     )
+    if entity_type == EntityType.HAMMADDE:
+        query += (
+            " AND NOT EXISTS (SELECT 1 FROM product_match_exclusions AS excluded "
+            "WHERE excluded.product_id = entity_aliases.entity_id)"
+        )
+    row = fetch_one(query, (entity_type.value, normalized_text))
     if row:
         logger.debug(
             "Alias tam eşleşme: type=%s text=%s -> entity_id=%d",
