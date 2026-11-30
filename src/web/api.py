@@ -406,7 +406,7 @@ def list_product_match_settings(q: str = Query("", max_length=255)):
             "SELECT u.urun_id AS id, u.isim AS name, (e.product_id IS NOT NULL) AS excluded "
             "FROM ERP.urunler AS u "
             "LEFT JOIN product_match_exclusions AS e ON e.product_id = u.urun_id "
-            "WHERE u.sil = 0 AND u.onay = 1 AND u.recete = 0 "
+            "WHERE u.sil = 0 AND u.onay = 1 "
             "AND REPLACE(u.isim, ' ', '') LIKE %s "
             "ORDER BY u.isim, u.urun_id LIMIT 30",
             (f"%{q.replace(' ', '')}%",),
@@ -423,7 +423,7 @@ def set_product_match_setting(body: ProductMatchSetting, product_id: int = Path(
     if body.excluded:
         if not fetch_one(
             "SELECT urun_id FROM ERP.urunler WHERE urun_id = %s "
-            "AND sil = 0 AND onay = 1 AND recete = 0",
+            "AND sil = 0 AND onay = 1",
             (product_id,),
         ):
             raise HTTPException(status_code=404, detail="Ürün bulunamadı.")

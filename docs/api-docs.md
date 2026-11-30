@@ -255,7 +255,7 @@ ERP tablolarında entity arar (LIKE sorgusu).
 
 ### GET /api/v1/product-match-settings
 
-Boş `q` kayıtlı dışlamaları listeler. Dolu `q` ürün adına göre en fazla 30 aktif ERP ürünü döndürür. Aramada boşluklar yok sayılır. `id`, `ERP.urunler.urun_id` değeridir.
+Boş `q` kayıtlı dışlamaları listeler. Dolu `q` ürün adına göre en fazla 30 aktif ERP ürünü döndürür. Reçeteli ürünler de ayarlarda aranabilir ve dışlanabilir. Aramada boşluklar yok sayılır. `id`, `ERP.urunler.urun_id` değeridir.
 
 ```json
 [{"id":126,"name":"GAZYAĞI İMALAT KARIŞIM QUEMEN","excluded":true}]

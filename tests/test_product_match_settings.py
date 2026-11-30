@@ -83,3 +83,32 @@ def test_manage_product_exclusion_and_keep_manual_search():
         lookup.return_value = None
         assert client.put(f"{url}/127", json={"excluded": True}).status_code == 404
         assert write.call_count == 2
+
+
+def test_recipe_product_can_be_found_and_excluded():
+    app = FastAPI()
+    app.include_router(router)
+    client = TestClient(app)
+
+    def fetch_all(sql, params=()):
+        with sqlite3.connect(":memory:") as db:
+            db.row_factory = sqlite3.Row
+            db.executescript("""
+                ATTACH DATABASE ':memory:' AS ERP;
+                CREATE TABLE ERP.urunler (urun_id INT, isim TEXT, sil INT, onay INT, recete INT);
+                INSERT INTO ERP.urunler VALUES (2362, 'ÜNKİM MEG ', 0, 1, 2880);
+                CREATE TABLE product_match_exclusions (product_id INT PRIMARY KEY);
+            """)
+            return [dict(row) for row in db.execute(sql.replace("%s", "?"), params)]
+
+    with (
+        patch("src.web.api.fetch_all", fetch_all),
+        patch("src.web.api.fetch_one", lambda sql, params: fetch_all(sql, params)[0]),
+        patch("src.web.api.execute_update") as write,
+    ):
+        url = "/api/v1/product-match-settings"
+        assert client.get(url, params={"q": "ÜNKİM MEG"}).json() == [
+            {"id": 2362, "name": "ÜNKİM MEG ", "excluded": False},
+        ]
+        assert client.put(f"{url}/2362", json={"excluded": True}).status_code == 200
+        assert write.call_args.args[1] == (2362,)
